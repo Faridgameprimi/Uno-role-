@@ -30,3 +30,6 @@ Game kartu web **UNO Role** (terinspirasi **UNO Show 'em No Mercy**) dengan:
 **Database:** patch multiplayer ini menggunakan struktur `rooms` dan `room_players` sedia ada. Tiada migrasi tambahan diperlukan jika `supabase/schema.sql` asal projek ini sudah digunakan.
 
 > Tanpa setup Supabase, projek masih mempunyai Mode Lokal termasuk BroadcastChannel untuk ujian dua tab pada peranti yang sama. Untuk GitHub Pages, isi `js/config.js` atau gunakan tetapan DB dalam navbar.
+
+
+Lihat `CHANGELOG-FIXES.md` untuk catatan perbaikan dan langkah deploy terbaru.

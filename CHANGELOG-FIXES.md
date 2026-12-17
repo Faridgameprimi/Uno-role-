@@ -1,0 +1,26 @@
+# Update 2026-12-17
+
+## Perubahan dalam paket ini
+- Host keluar dari room: room dihapus beserta room_players agar tidak tertinggal sebagai room hantu.
+- Satu akun online dibatasi pada satu room melalui unique index pada `room_players.user_id`.
+- Deteksi disconnect pemain non-host selama match memakai heartbeat 5 detik; host menandai pemain yang terputus sebagai kalah.
+- Role room dikunci oleh trigger database setelah status room menjadi `playing`.
+- Cooldown chat lobby 2,5 detik.
+- Bot memakai waktu berpikir yang lebih manusiawi dan bervariasi.
+- Elo PvP/Solo dibatasi 100–4000 dengan tier Rookie, Bronze, Silver, Gold, Platinum, Diamond, Master, Grandmaster.
+- Profil mendukung email yang terhubung ke akun, upload avatar, ganti password, dan riwayat pertandingan akun sendiri.
+- Perbaikan hit-testing kartu untuk sentuhan/perangkat mobile dan penyegaran permukaan UI glass.
+- Riwayat pertandingan dapat dibaca untuk tampilan profil publik melalui kebijakan RLS yang ditambahkan.
+
+## Langkah deploy
+1. Backup database Supabase terlebih dahulu.
+2. Jalankan `supabase/schema.sql` di Supabase SQL Editor. Jika project sudah berisi data, periksa kemungkinan akun yang terdaftar di lebih dari satu room sebelum membuat unique index.
+3. Pastikan bucket `avatars` tersedia. SQL di atas membuat bucket publik dengan batas 3 MB dan tipe PNG/JPEG/WebP.
+4. Deploy isi folder project ke GitHub seperti biasa.
+5. Uji minimal dua akun berbeda di dua browser/perangkat: create room, join, ready, start, play card, disconnect, dan host leave.
+
+## Batasan yang perlu diketahui
+- Mode lokal tanpa Supabase hanya mendukung komunikasi antar-tab/perangkat yang berbagi konteks BroadcastChannel; proteksi satu akun bergantung pada database online.
+- Heartbeat dan keputusan forfeit berjalan melalui host-authoritative match. Jika host sendiri menutup browser/perangkat, tidak ada server game terpisah yang dapat melanjutkan adjudikasi match.
+- Spectator setelah kalah menggunakan tampilan board match yang tetap tersinkron; fitur pencarian profil global dengan halaman statistik khusus belum dibuat sebagai halaman terpisah.
+- Penggantian password dan upload foto memerlukan akun Supabase online.
