@@ -1,310 +1,299 @@
-/* =========================================================
- * UNO Role (By Mrfarid) - Lobby Auth, Profile & Settings UI
- * ========================================================= */
-(function () {
-  const AVATARS = ["👑", "😎", "🔥", "🎮", "🥷", "👻", "🦊", "🐉", "⚡", "🃏"];
-  let selectedAvatar = AVATARS[0];
+/* =====================================================================
+ * Auth Modal, Profile Editor, DB Config & Navbar Sync
+ * ===================================================================== */
+window.UnoAuthUI = (function () {
+  let selectedAvatar = 'role:hacker';
 
-  function el(id) { return document.getElementById(id); }
+  function qs(id) { return document.getElementById(id); }
 
-  function toast(msg, kind = "") {
-    const box = el("toast-container");
+  function renderNav() {
+    const st = window.UnoBackend.getState();
+    const p = st.profile;
+    const dot = qs('db-status-btn');
+    if (dot) {
+      dot.classList.toggle('online', st.isOnline);
+      dot.textContent = st.isOnline ? 'Online DB' : 'Mode Lokal';
+      dot.title = st.isOnline ? 'Terhubung ke Supabase PostgreSQL' : 'Klik untuk hubungkan Supabase';
+    }
+    const chip = qs('nav-user-chip');
+    const authBtn = qs('btn-open-auth');
+    if (chip && authBtn) {
+      chip.style.display = 'flex';
+      authBtn.textContent = st.isLoggedIn ? 'Akun' : 'Masuk';
+      const av = qs('nav-avatar');
+      if (av) av.innerHTML = window.UnoRank.renderAvatarInner(p.avatar, p.display_name);
+      const nm = qs('nav-username');
+      if (nm) nm.textContent = p.display_name || 'Tamu';
+      const lv = qs('nav-level');
+      if (lv) lv.textContent = `LV ${p.level || 1} · ${st.isLoggedIn ? 'Online' : 'Lokal'}`;
+    }
+    // Career strip on index.html
+    const cAv = qs('career-avatar');
+    if (cAv) cAv.innerHTML = window.UnoRank.renderAvatarInner(p.avatar, p.display_name);
+    const cName = qs('career-name');
+    if (cName) cName.textContent = p.display_name || 'Tamu';
+    const cSub = qs('career-sub');
+    if (cSub) cSub.textContent = st.isLoggedIn ? `@${p.username} · Akun Terverifikasi` : 'Mode Tamu — login untuk simpan ke cloud & Ranked PvP';
+    const prog = window.UnoRank.levelProgress(p.level || 1, p.xp || 0);
+    const xpFill = qs('career-xp-fill');
+    if (xpFill) xpFill.style.width = prog.pct + '%';
+    const xpLbl = qs('career-xp-label');
+    if (xpLbl) xpLbl.textContent = `Level ${p.level || 1}`;
+    const xpNum = qs('career-xp-num');
+    if (xpNum) xpNum.textContent = `${prog.cur} / ${prog.need} XP`;
+
+    const pvpTier = window.UnoRank.getTier(p.elo || 1000);
+    const pvpVal = qs('career-pvp-elo');
+    if (pvpVal) pvpVal.textContent = p.elo || 1000;
+    const pvpBadge = qs('career-pvp-tier');
+    if (pvpBadge) { pvpBadge.textContent = pvpTier.name; pvpBadge.style.color = pvpTier.color; }
+    const pvpSub = qs('career-pvp-sub');
+    if (pvpSub) pvpSub.textContent = `${p.pvp_wins || 0} Menang / ${p.pvp_matches || 0} PvP`;
+
+    const soloTier = window.UnoRank.getTier(p.solo_elo || 1000);
+    const soloVal = qs('career-solo-elo');
+    if (soloVal) soloVal.textContent = p.solo_elo || 1000;
+    const soloBadge = qs('career-solo-tier');
+    if (soloBadge) { soloBadge.textContent = soloTier.name; soloBadge.style.color = soloTier.color; }
+    const soloSub = qs('career-solo-sub');
+    if (soloSub) soloSub.textContent = `${p.wins || 0} Menang · Streak terbaik ${p.best_streak || 0}`;
+  }
+
+  function renderAvatarPicker(containerId, current, onPick) {
+    const box = qs(containerId);
     if (!box) return;
-    const t = document.createElement("div");
-    t.className = "toast " + kind;
+    box.innerHTML = '';
+    selectedAvatar = current || 'role:hacker';
+    window.UnoRank.AVATAR_CHOICES.forEach(av => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'avatar-opt' + (av === selectedAvatar ? ' active' : '');
+      b.innerHTML = window.UnoRank.renderAvatarInner(av, '');
+      b.onclick = () => {
+        selectedAvatar = av;
+        box.querySelectorAll('.avatar-opt').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        if (onPick) onPick(av);
+      };
+      box.appendChild(b);
+    });
+  }
+
+  function toast(msg, kind = 'info') {
+    let box = qs('toast-container');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'toast-container'; box.className = 'toast-container';
+      document.body.appendChild(box);
+    }
+    const t = document.createElement('div');
+    t.className = 'toast ' + kind;
     t.textContent = msg;
     box.appendChild(t);
-    setTimeout(() => { t.style.opacity = "0"; }, 2600);
-    setTimeout(() => t.remove(), 3000);
+    setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateX(18px)'; setTimeout(() => t.remove(), 260); }, 2800);
   }
 
-  function renderUserBar() {
-    const u = UnoStorage.getCurrentUser();
-    const chip = el("user-chip");
-    if (!chip) return;
-    const wr = u.stats.matches ? Math.round((u.stats.wins / u.stats.matches) * 100) : 0;
-    chip.innerHTML = `
-      <div class="avatar-circle">${u.avatar}</div>
-      <div class="meta">
-        <strong>${u.displayName}</strong>
-        <small>${u.isGuest ? "Akun Tamu • Klik Login" : `${u.stats.wins} Menang (${wr}%)`}</small>
+  function ensureModals() {
+    if (qs('auth-modal')) return;
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `
+      <div class="modal-backdrop" id="auth-modal">
+        <div class="modal">
+          <div class="modal-head">
+            <h3 id="auth-modal-title">Akun Pemain</h3>
+            <button class="modal-close" type="button" id="auth-close">×</button>
+          </div>
+          <div id="auth-guest-view">
+            <div class="tabs">
+              <button class="tab-btn active" type="button" data-atab="login">Masuk</button>
+              <button class="tab-btn" type="button" data-atab="register">Daftar Akun</button>
+            </div>
+            <div id="auth-offline-note" class="helper-note" style="display:none">
+              Server Supabase belum dihubungkan. Anda tetap bisa bermain dalam <strong>Mode Tamu</strong> atau klik <strong>Konfigurasi DB</strong> di bawah untuk mengaktifkan akun cloud & Ranked PvP.
+            </div>
+            <form id="form-login">
+              <div class="field"><label>Username atau Email</label><input id="login-id" required placeholder="cth: mrfarid atau kamu@email.com"></div>
+              <div class="field"><label>Password</label><input id="login-pw" type="password" required placeholder="Password akun"></div>
+              <div class="form-msg" id="login-msg"></div>
+              <button class="btn btn-brass" type="submit" style="width:100%">Masuk Sekarang</button>
+            </form>
+            <form id="form-register" style="display:none">
+              <div class="field"><label>Email</label><input id="reg-email" type="email" required placeholder="email@domain.com"></div>
+              <div class="field"><label>Username (huruf kecil, angka, _)</label><input id="reg-user" required pattern="[a-z0-9_]{3,20}" placeholder="cth: farid_ace"></div>
+              <div class="field"><label>Nama Tampilan</label><input id="reg-name" required maxlength="24" placeholder="Nama di meja kartu"></div>
+              <div class="field"><label>Password (min. 6 karakter)</label><input id="reg-pw" type="password" required minlength="6" placeholder="••••••••"></div>
+              <div class="field"><label>Pilih Avatar</label><div class="avatar-picker" id="reg-avatar-picker"></div></div>
+              <div class="form-msg" id="reg-msg"></div>
+              <button class="btn btn-brass" type="submit" style="width:100%">Buat Akun</button>
+            </form>
+            <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-ghost btn-sm" type="button" id="btn-edit-guest">Ubah Nama Tamu</button>
+              <button class="btn btn-outline btn-sm" type="button" id="btn-switch-db">Konfigurasi DB</button>
+            </div>
+          </div>
+          <div id="auth-user-view" style="display:none">
+            <div class="field"><label>Nama Tampilan</label><input id="prof-name" maxlength="24"></div>
+            <div class="field"><label>Pilih Avatar</label><div class="avatar-picker" id="prof-avatar-picker"></div></div>
+            <div class="form-msg" id="prof-msg"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-brass" type="button" id="btn-save-prof" style="flex:1">Simpan Profil</button>
+              <button class="btn btn-vermilion" type="button" id="btn-logout">Keluar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-backdrop" id="db-modal">
+        <div class="modal">
+          <div class="modal-head">
+            <h3>Konfigurasi Supabase</h3>
+            <button class="modal-close" type="button" id="db-close">×</button>
+          </div>
+          <div class="helper-note">
+            Untuk deploy Netlify, cukup isi <code>SUPABASE_URL</code> dan <code>SUPABASE_ANON_KEY</code> di Environment Variables Netlify — otomatis terdeteksi via <code>/api/config</code>. Form di bawah hanya untuk override cepat di browser ini.
+          </div>
+          <div class="field"><label>Supabase Project URL</label><input id="db-url" placeholder="https://xxxx.supabase.co"></div>
+          <div class="field"><label>Supabase Anon Public Key</label><input id="db-key" placeholder="eyJhbGciOi..."></div>
+          <div class="form-msg" id="db-msg"></div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-brass" type="button" id="db-save" style="flex:1">Hubungkan & Muat Ulang</button>
+            <button class="btn btn-ghost" type="button" id="db-clear">Reset Override</button>
+          </div>
+        </div>
       </div>
     `;
-    const btnLogout = el("btn-logout-nav");
-    if (btnLogout) btnLogout.style.display = u.isGuest ? "none" : "inline-flex";
-    const btnAuth = el("btn-open-auth");
-    if (btnAuth) btnAuth.style.display = u.isGuest ? "inline-flex" : "none";
+    document.body.appendChild(wrap);
 
-    // Render Profile Stats Card
-    const statsBox = el("profile-stats-grid");
-    if (statsBox) {
-      statsBox.innerHTML = `
-        <div class="stat-box"><strong>${u.stats.matches}</strong><span>Total Match</span></div>
-        <div class="stat-box"><strong>${u.stats.wins}</strong><span>Menang</span></div>
-        <div class="stat-box"><strong>${wr}%</strong><span>Win Rate</span></div>
-        <div class="stat-box"><strong>${u.stats.bestStreak}</strong><span>Best Streak</span></div>
-      `;
-    }
+    qs('auth-close').onclick = () => qs('auth-modal').classList.remove('open');
+    qs('auth-modal').onclick = e => { if (e.target === qs('auth-modal')) qs('auth-modal').classList.remove('open'); };
+    qs('db-close').onclick = () => qs('db-modal').classList.remove('open');
+    qs('db-modal').onclick = e => { if (e.target === qs('db-modal')) qs('db-modal').classList.remove('open'); };
 
-    const gStatus = el("ghoust-status-line");
-    if (gStatus) {
-      gStatus.innerHTML = u.stats.wins >= 1
-        ? `<span class="badge-win">✓ Role GHOUST TERBUKA!</span> (${u.stats.wins} kemenangan tercatat)`
-        : `🔒 Menang minimal 1 match untuk membuka skill aktif Role <strong>GHOUST</strong>.`;
-    }
-
-    // Match History Table
-    const histBody = el("history-tbody");
-    if (histBody) {
-      if (!u.history.length) {
-        histBody.innerHTML = `<tr><td colspan="4" style="color:var(--muted);text-align:center;">Belum ada riwayat pertandingan.</td></tr>`;
-      } else {
-        histBody.innerHTML = u.history.slice(0, 8).map(h => {
-          const rName = h.roleId ? UnoRoles.getRole(h.roleId).name : "No Mercy";
-          return `<tr>
-            <td>${h.mode === "uno_role" ? "UNO Role" : "No Mercy"}</td>
-            <td>${rName}</td>
-            <td>${h.difficulty}</td>
-            <td>${h.won ? '<span class="badge-win">MENANG</span>' : (h.knockedOut ? '<span class="badge-lose">KO</span>' : '<span class="badge-lose">KALAH</span>')}</td>
-          </tr>`;
-        }).join("");
-      }
-    }
-
-    // Leaderboard
-    const lbBody = el("leaderboard-tbody");
-    if (lbBody) {
-      const list = UnoStorage.getLeaderboard();
-      if (!list.length) {
-        lbBody.innerHTML = `<tr><td colspan="4" style="color:var(--muted);text-align:center;">Daftar akun baru untuk masuk leaderboard!</td></tr>`;
-      } else {
-        lbBody.innerHTML = list.slice(0, 8).map((p, i) => `
-          <tr>
-            <td>#${i + 1}</td>
-            <td>${p.avatar} ${p.displayName}</td>
-            <td><strong>${p.wins}</strong></td>
-            <td>${p.winRate}%</td>
-          </tr>
-        `).join("");
-      }
-    }
-  }
-
-  function applyLanguageUI() {
-    const lang = UnoStorage.getSettings().language || "id";
-    document.documentElement.setAttribute("lang", lang === "ms" ? "ms" : (lang === "en" ? "en" : "id"));
-    const dict = {
-      id: {
-        langLabel: "Bahasa (Language)",
-        langId: "Indonesia",
-        langEn: "Inggeris (EN)",
-        langMs: "Melayu (MS)"
-      },
-      en: {
-        langLabel: "Language",
-        langId: "Indonesia (ID)",
-        langEn: "English",
-        langMs: "Melayu (MS)"
-      },
-      ms: {
-        langLabel: "Bahasa",
-        langId: "Indonesia (ID)",
-        langEn: "Inggeris (EN)",
-        langMs: "Melayu"
-      }
-    }[lang] || {};
-    document.querySelectorAll("[data-i18n]").forEach(node => {
-      const k = node.dataset.i18n;
-      if (dict[k]) node.textContent = dict[k];
-    });
-  }
-
-  function renderSettingsPills() {
-    const s = UnoStorage.getSettings();
-    document.querySelectorAll("[data-setting]").forEach(btn => {
-      const key = btn.dataset.setting;
-      const val = btn.dataset.value;
-      const match = String(s[key]) === String(val);
-      btn.classList.toggle("active", match);
+    qs('auth-modal').querySelectorAll('[data-atab]').forEach(btn => {
       btn.onclick = () => {
-        UnoAudio.play("click");
-        const parsed = (val === "true" || val === "false") ? (val === "true") : (isNaN(Number(val)) ? val : Number(val));
-        UnoStorage.saveSettings({ [key]: parsed });
-        UnoAudio.refreshSettings();
-        renderSettingsPills();
-        renderRoleGallery();
-        if (key === "language") {
-          applyLanguageUI();
-          const msgMap = {
-            id: "Bahasa diubah ke Bahasa Indonesia.",
-            en: "Language switched to English.",
-            ms: "Bahasa ditukar ke Bahasa Melayu."
-          };
-          toast(msgMap[parsed] || msgMap.id);
-        }
+        qs('auth-modal').querySelectorAll('[data-atab]').forEach(x => x.classList.remove('active'));
+        btn.classList.add('active');
+        const tab = btn.dataset.atab;
+        qs('form-login').style.display = tab === 'login' ? '' : 'none';
+        qs('form-register').style.display = tab === 'register' ? '' : 'none';
       };
     });
 
-    const vol = el("volume-slider");
-    if (vol) {
-      vol.value = Math.round((s.volume ?? 0.55) * 100);
-      vol.oninput = () => {
-        UnoStorage.saveSettings({ volume: Number(vol.value) / 100 });
-        UnoAudio.refreshSettings();
-      };
-    }
-  }
-
-  function renderRoleGallery() {
-    const grid = el("role-gallery");
-    if (!grid) return;
-    const s = UnoStorage.getSettings();
-    const wonEver = UnoStorage.hasWonEver();
-    grid.innerHTML = UnoRoles.ROLES.map(r => {
-      const locked = r.requiresWin && !wonEver;
-      const selected = s.selectedRole === r.id && !locked;
-      return `
-        <div class="role-tile ${selected ? "selected" : ""} ${locked ? "locked" : ""}" data-role="${r.id}" aria-disabled="${locked ? "true" : "false"}">
-          ${locked ? `<span class="lock-badge">🔒 Win 1x</span>` : ""}
-          <img src="${r.image}" alt="${r.name}">
-          <div class="rt-name">
-            <strong>${r.name}</strong>
-            <span class="rt-cd">${r.cdLabel}</span>
-          </div>
-          <p>${r.desc}</p>
-        </div>
-      `;
-    }).join("");
-
-    grid.querySelectorAll("[data-role]").forEach(tile => {
-      tile.onclick = () => {
-        const rid = tile.dataset.role;
-        const role = UnoRoles.getRole(rid);
-        if (role.requiresWin && !UnoStorage.hasWonEver()) {
-          UnoAudio.play("error");
-          toast("🔒 Menang minimal 1 match dulu untuk membuka role Ghoust!", "danger");
-          return;
-        }
-        UnoAudio.play("click");
-        UnoStorage.saveSettings({ selectedRole: rid });
-        toast(`Role dipilih: ${role.name}!`);
-        renderRoleGallery();
-      };
-    });
-  }
-
-  function initAuthModal() {
-    const modal = el("auth-modal");
-    if (!modal) return;
-    const avPicker = el("avatar-picker");
-    if (avPicker) {
-      avPicker.innerHTML = AVATARS.map((a, i) => `<button type="button" class="avatar-opt ${i === 0 ? "active" : ""}" data-av="${a}">${a}</button>`).join("");
-      avPicker.querySelectorAll("[data-av]").forEach(b => {
-        b.onclick = () => {
-          selectedAvatar = b.dataset.av;
-          avPicker.querySelectorAll(".avatar-opt").forEach(x => x.classList.remove("active"));
-          b.classList.add("active");
-        };
-      });
-    }
-
-    const tabLogin = el("tab-login");
-    const tabReg = el("tab-register");
-    const formLogin = el("form-login");
-    const formReg = el("form-register");
-    const msg = el("auth-msg");
-
-    function switchTab(mode) {
-      if (msg) { msg.textContent = ""; msg.className = "form-msg"; }
-      tabLogin.classList.toggle("active", mode === "login");
-      tabReg.classList.toggle("active", mode === "register");
-      formLogin.style.display = mode === "login" ? "block" : "none";
-      formReg.style.display = mode === "register" ? "block" : "none";
-    }
-    tabLogin.onclick = () => switchTab("login");
-    tabReg.onclick = () => switchTab("register");
-
-    const openAuth = () => { modal.classList.add("open"); switchTab("login"); };
-    const btnOpen = el("btn-open-auth");
-    if (btnOpen) btnOpen.onclick = openAuth;
-    const chip = el("user-chip");
-    if (chip) chip.onclick = openAuth;
-    el("auth-close").onclick = () => modal.classList.remove("open");
-
-    formLogin.onsubmit = async (e) => {
+    qs('form-login').onsubmit = async (e) => {
       e.preventDefault();
-      const res = await UnoStorage.login({
-        username: el("login-user").value,
-        password: el("login-pass").value
-      });
-      if (!res.ok) {
-        msg.textContent = res.msg; msg.className = "form-msg"; UnoAudio.play("error"); return;
+      const msg = qs('login-msg');
+      msg.className = 'form-msg'; msg.textContent = 'Memeriksa akun...';
+      const res = await window.UnoBackend.login({ identifier: qs('login-id').value, password: qs('login-pw').value });
+      msg.textContent = res.msg;
+      if (res.ok) {
+        msg.className = 'form-msg ok';
+        toast('Berhasil masuk!', 'success');
+        setTimeout(() => qs('auth-modal').classList.remove('open'), 450);
       }
-      UnoAudio.play("skill");
-      toast(`Selamat datang kembali, ${res.user.displayName}!`);
-      modal.classList.remove("open");
-      renderUserBar();
-      renderRoleGallery();
     };
 
-    formReg.onsubmit = async (e) => {
+    qs('form-register').onsubmit = async (e) => {
       e.preventDefault();
-      const res = await UnoStorage.register({
-        username: el("reg-user").value,
-        displayName: el("reg-name").value,
-        password: el("reg-pass").value,
+      const msg = qs('reg-msg');
+      msg.className = 'form-msg'; msg.textContent = 'Membuat akun...';
+      const res = await window.UnoBackend.register({
+        email: qs('reg-email').value,
+        username: qs('reg-user').value,
+        displayName: qs('reg-name').value,
+        password: qs('reg-pw').value,
         avatar: selectedAvatar
       });
-      if (!res.ok) {
-        msg.textContent = res.msg; msg.className = "form-msg"; UnoAudio.play("error"); return;
+      msg.textContent = res.msg;
+      if (res.ok) {
+        msg.className = 'form-msg ok';
+        toast(res.msg, 'success');
+        if (!res.needsEmail) setTimeout(() => qs('auth-modal').classList.remove('open'), 600);
       }
-      UnoAudio.play("win");
-      toast(`Akun ${res.user.displayName} berhasil dibuat!`);
-      modal.classList.remove("open");
-      renderUserBar();
-      renderRoleGallery();
     };
 
-    const btnLogout = el("btn-logout-nav");
-    if (btnLogout) btnLogout.onclick = () => {
-      UnoStorage.logout();
-      toast("Berhasil keluar. Kini bermain sebagai Tamu.");
-      renderUserBar();
-      renderRoleGallery();
+    qs('btn-save-prof').onclick = async () => {
+      const msg = qs('prof-msg');
+      const res = await window.UnoBackend.updateProfile({ displayName: qs('prof-name').value, avatar: selectedAvatar });
+      msg.className = 'form-msg ' + (res.ok ? 'ok' : '');
+      msg.textContent = res.ok ? 'Profil disimpan!' : res.msg;
+      if (res.ok) toast('Profil diperbarui', 'success');
     };
 
-    // Export / Import JSON Player Data
-    const btnExp = el("btn-export-data");
-    if (btnExp) btnExp.onclick = () => {
-      const blob = new Blob([UnoStorage.exportAllData()], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "uno-role-player-data.json";
-      a.click();
-      URL.revokeObjectURL(url);
-      toast("Backup JSON berhasil diunduh!");
+    qs('btn-logout').onclick = async () => {
+      await window.UnoBackend.logout();
+      qs('auth-modal').classList.remove('open');
+      toast('Kamu sudah keluar.', 'info');
     };
-    const impInput = el("import-file");
-    if (impInput) impInput.onchange = (e) => {
-      const f = e.target.files[0];
-      if (!f) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const res = UnoStorage.importAllData(String(reader.result));
-        toast(res.msg, res.ok ? "" : "danger");
-        renderUserBar();
-        renderRoleGallery();
-      };
-      reader.readAsText(f);
+
+    qs('btn-edit-guest').onclick = () => {
+      const st = window.UnoBackend.getState();
+      qs('auth-guest-view').style.display = 'none';
+      qs('auth-user-view').style.display = '';
+      qs('auth-modal-title').textContent = 'Profil Tamu (Lokal)';
+      qs('btn-logout').style.display = 'none';
+      qs('prof-name').value = st.profile.display_name || 'Tamu';
+      renderAvatarPicker('prof-avatar-picker', st.profile.avatar);
+    };
+
+    qs('btn-switch-db').onclick = () => {
+      qs('auth-modal').classList.remove('open');
+      openDbModal();
+    };
+
+    qs('db-save').onclick = async () => {
+      window.UnoConfig.setOverride(qs('db-url').value, qs('db-key').value);
+      qs('db-msg').className = 'form-msg ok';
+      qs('db-msg').textContent = 'Tersimpan! Menyambungkan ulang...';
+      await window.UnoBackend.reinit();
+      setTimeout(() => location.reload(), 450);
+    };
+    qs('db-clear').onclick = () => {
+      window.UnoConfig.setOverride('', '');
+      location.reload();
     };
   }
 
-  document.addEventListener("DOMContentLoaded", () => {
-    renderUserBar();
-    renderSettingsPills();
-    applyLanguageUI();
-    renderRoleGallery();
-    initAuthModal();
-  });
+  function openAuthModal() {
+    ensureModals();
+    const st = window.UnoBackend.getState();
+    qs('auth-modal').classList.add('open');
+    if (st.isLoggedIn) {
+      qs('auth-guest-view').style.display = 'none';
+      qs('auth-user-view').style.display = '';
+      qs('auth-modal-title').textContent = `Profil @${st.profile.username}`;
+      qs('btn-logout').style.display = '';
+      qs('prof-name').value = st.profile.display_name || '';
+      qs('prof-msg').textContent = '';
+      renderAvatarPicker('prof-avatar-picker', st.profile.avatar);
+    } else {
+      qs('auth-guest-view').style.display = '';
+      qs('auth-user-view').style.display = 'none';
+      qs('auth-modal-title').textContent = 'Masuk / Daftar Akun';
+      qs('auth-offline-note').style.display = st.isOnline ? 'none' : '';
+      renderAvatarPicker('reg-avatar-picker', st.profile.avatar);
+    }
+  }
+
+  function openDbModal() {
+    ensureModals();
+    const ov = window.UnoConfig.getOverride();
+    qs('db-url').value = ov ? ov.supabaseUrl : '';
+    qs('db-key').value = ov ? ov.supabaseAnonKey : '';
+    qs('db-msg').textContent = '';
+    qs('db-modal').classList.add('open');
+  }
+
+  function init() {
+    ensureModals();
+    const authBtn = qs('btn-open-auth');
+    if (authBtn) authBtn.onclick = openAuthModal;
+    const chip = qs('nav-user-chip');
+    if (chip) chip.onclick = openAuthModal;
+    const dbBtn = qs('db-status-btn');
+    if (dbBtn) dbBtn.onclick = openDbModal;
+    window.UnoBackend.onAuthChange(renderNav);
+    renderNav();
+  }
+
+  return { init, renderNav, openAuthModal, openDbModal, toast };
 })();

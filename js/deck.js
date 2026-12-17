@@ -109,8 +109,26 @@
     { value: "discard_all", color: "green", label: "Discard All", img: "assets/cards/green_discard_all.png" }
   ];
 
+  
+  function sortHand(hand) {
+    const colorOrder = { red: 0, yellow: 1, green: 2, blue: 3, wild: 4 };
+    const valOrder = {
+      '0': 0, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9,
+      skip: 10, skip_all: 11, reverse: 12, draw2: 13, draw4: 14,
+      discard_all: 15, wild: 16, wild_rev4: 17, wild_roulette: 18,
+      wild_draw6: 19, wild_draw10: 20
+    };
+    return hand.sort((a, b) => {
+      const ca = colorOrder[a.color] ?? 9, cb = colorOrder[b.color] ?? 9;
+      if (ca !== cb) return ca - cb;
+      const va = valOrder[a.value] ?? 50, vb = valOrder[b.value] ?? 50;
+      if (va !== vb) return va - vb;
+      return String(a.uid || '').localeCompare(String(b.uid || ''));
+    });
+  }
+
   window.UnoDeck = {
     COLORS, COLOR_LABELS, GHOUST_OPTIONS,
-    makeCard, shuffle, buildDeck, drawValueOf, isGimmickCard, isDrawGimmick, canPlayCard, cardLabel
+    makeCard, shuffle, buildDeck, drawValueOf, isGimmickCard, isDrawGimmick, canPlayCard, cardLabel, sortHand
   };
 })();

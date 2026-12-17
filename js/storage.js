@@ -1,348 +1,201 @@
-/* =========================================================
- * UNO Role (By Mrfarid) - Storage, Auth & Player Data
- * Client-side persistence using localStorage + SHA-256 hash
- * ========================================================= */
-(function () {
-  const DB_KEY = "uno_role_mrfarid_db_v1";
-  const SESSION_KEY = "uno_role_mrfarid_session_v1";
+/* =====================================================================
+ * Local Storage & Session Cache (Fallback + Game Preferences)
+ * ===================================================================== */
+window.UnoStorage = (function () {
+  const K_CLIENT = 'uno_role_client_id_v1';
+  const K_SETTINGS = 'uno_role_settings_v2';
+  const K_LOCAL_PROFILE = 'uno_role_local_profile_v2';
+  const K_LOCAL_HISTORY = 'uno_role_local_history_v2';
+  const K_AUDIO = 'uno_role_audio_v2';
+  const K_MP_HANDOFF = 'uno_role_mp_handoff_v1';
 
   const DEFAULT_SETTINGS = {
-    startCards: 7,
-    mercyLimit: 24,
+    difficulty: 'normal',
     botCount: 3,
-    difficulty: "normal",
-    turnTimer: 25,
-    skillTimer: 15,
-    selectedRole: "hacker",
-    sfxEnabled: true,
-    musicEnabled: true,
-    volume: 0.55,
-    drawUntilPlayable: true,
-    language: "id"
+    turnSeconds: 20,
+    startCards: 7,
+    mode: 'uno_role',
+    selectedRole: 'random',
+    autoSortEveryRound: true
   };
 
-  function makeEmptyStats() {
-    return {
-      matches: 0,
-      wins: 0,
-      losses: 0,
-      mercyKnockouts: 0,
-      winStreak: 0,
-      bestStreak: 0,
-      skillsUsed: 0,
-      rolesPlayed: {},
-      fastestWinSec: null
-    };
+  function read(k, fallback) {
+    try { const raw = localStorage.getItem(k); return raw ? JSON.parse(raw) : fallback; }
+    catch (_) { return fallback; }
+  }
+  function write(k, val) {
+    try { localStorage.setItem(k, JSON.stringify(val)); } catch (_) {}
   }
 
-  function loadDB() {
-    try {
-      const raw = localStorage.getItem(DB_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object" && parsed.users) return parsed;
-      }
-    } catch (_) {}
-    return { users: {}, settings: { ...DEFAULT_SETTINGS } };
-  }
-
-  function saveDB(db) {
-    try {
-      localStorage.setItem(DB_KEY, JSON.stringify(db));
-    } catch (e) {
-      console.warn("Gagal menyimpan localStorage:", e);
+  function getClientId() {
+    let id = read(K_CLIENT, null);
+    if (!id) {
+      id = 'cli_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
+      write(K_CLIENT, id);
     }
-  }
-
-  // Deterministic fallback hash (for file:// without crypto.subtle)
-  function fallbackHash(str) {
-    let h1 = 0xdeadbeef ^ str.length;
-    let h2 = 0x41c6ce57 ^ str.length;
-    for (let i = 0; i < str.length; i++) {
-      const ch = str.charCodeAt(i);
-      h1 = Math.imul(h1 ^ ch, 2654435761);
-      h2 = Math.imul(h2 ^ ch, 1597334677);
-    }
-    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-    return "f_" + (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
-  }
-
-  async function hashPassword(password, salt) {
-    const input = `${salt}::${password}::mrfarid_uno`;
-    try {
-      if (window.crypto && window.crypto.subtle) {
-        const enc = new TextEncoder().encode(input);
-        const buf = await window.crypto.subtle.digest("SHA-256", enc);
-        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
-      }
-    } catch (_) {}
-    return fallbackHash(input);
-  }
-
-  function randomSalt() {
-    return Math.random().toString(36).slice(2) + Date.now().toString(36);
-  }
-
-  function sanitizeUsername(u) {
-    return String(u || "").trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
-  }
-
-  function getSession() {
-    try {
-      const raw = localStorage.getItem(SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  function setSession(session) {
-    if (!session) localStorage.removeItem(SESSION_KEY);
-    else localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  }
-
-  function ensureGuest() {
-    const db = loadDB();
-    let s = getSession();
-    if (!s) {
-      s = { type: "guest", username: "guest", displayName: "Tamu (Guest)", avatar: "🃏" };
-      setSession(s);
-    }
-    if (!db.settings) {
-      db.settings = { ...DEFAULT_SETTINGS };
-      saveDB(db);
-    }
-    return s;
-  }
-
-  function getCurrentUser() {
-    const s = ensureGuest();
-    if (s.type === "guest") {
-      return {
-        isGuest: true,
-        username: "guest",
-        displayName: s.displayName || "Tamu (Guest)",
-        avatar: s.avatar || "🃏",
-        stats: getGuestStats(),
-        history: getGuestHistory()
-      };
-    }
-    const db = loadDB();
-    const rec = db.users[s.username];
-    if (!rec) {
-      const g = { type: "guest", username: "guest", displayName: "Tamu (Guest)", avatar: "🃏" };
-      setSession(g);
-      return getCurrentUser();
-    }
-    return {
-      isGuest: false,
-      username: rec.username,
-      displayName: rec.displayName,
-      avatar: rec.avatar || "👑",
-      createdAt: rec.createdAt,
-      stats: { ...makeEmptyStats(), ...(rec.stats || {}) },
-      history: Array.isArray(rec.history) ? rec.history : []
-    };
-  }
-
-  function getGuestStats() {
-    try {
-      const raw = localStorage.getItem("uno_role_mrfarid_guest_stats");
-      return raw ? { ...makeEmptyStats(), ...JSON.parse(raw) } : makeEmptyStats();
-    } catch (_) { return makeEmptyStats(); }
-  }
-  function getGuestHistory() {
-    try {
-      const raw = localStorage.getItem("uno_role_mrfarid_guest_hist");
-      return raw ? JSON.parse(raw) : [];
-    } catch (_) { return []; }
-  }
-
-  async function register({ username, displayName, password, avatar }) {
-    const clean = sanitizeUsername(username);
-    if (clean.length < 3) return { ok: false, msg: "Username minimal 3 karakter (huruf/angka/_)." };
-    if (clean === "guest") return { ok: false, msg: "Username 'guest' dicadangkan sistem." };
-    if (!password || String(password).length < 4) return { ok: false, msg: "Password minimal 4 karakter." };
-
-    const db = loadDB();
-    if (db.users[clean]) return { ok: false, msg: "Username sudah terdaftar! Silakan login." };
-
-    const salt = randomSalt();
-    const passHash = await hashPassword(password, salt);
-    db.users[clean] = {
-      username: clean,
-      displayName: String(displayName || clean).trim().slice(0, 24) || clean,
-      avatar: avatar || "👑",
-      salt,
-      passHash,
-      createdAt: new Date().toISOString(),
-      stats: makeEmptyStats(),
-      history: []
-    };
-    saveDB(db);
-    setSession({ type: "user", username: clean });
-    return { ok: true, user: getCurrentUser() };
-  }
-
-  async function login({ username, password }) {
-    const clean = sanitizeUsername(username);
-    const db = loadDB();
-    const rec = db.users[clean];
-    if (!rec) return { ok: false, msg: "Akun tidak ditemukan. Daftar dulu ya!" };
-    const passHash = await hashPassword(password, rec.salt);
-    if (passHash !== rec.passHash) return { ok: false, msg: "Password salah!" };
-    setSession({ type: "user", username: clean });
-    return { ok: true, user: getCurrentUser() };
-  }
-
-  function logout() {
-    setSession({ type: "guest", username: "guest", displayName: "Tamu (Guest)", avatar: "🃏" });
-  }
-
-  function updateProfile({ displayName, avatar }) {
-    const s = getSession();
-    if (!s || s.type === "guest") return { ok: false, msg: "Login dulu untuk mengedit profil." };
-    const db = loadDB();
-    const rec = db.users[s.username];
-    if (!rec) return { ok: false, msg: "Akun tidak ditemukan." };
-    if (displayName) rec.displayName = String(displayName).trim().slice(0, 24);
-    if (avatar) rec.avatar = avatar;
-    saveDB(db);
-    return { ok: true, user: getCurrentUser() };
+    return id;
   }
 
   function getSettings() {
-    const db = loadDB();
-    return { ...DEFAULT_SETTINGS, ...(db.settings || {}) };
+    return Object.assign({}, DEFAULT_SETTINGS, read(K_SETTINGS, {}));
   }
-
   function saveSettings(patch) {
-    const db = loadDB();
-    db.settings = { ...DEFAULT_SETTINGS, ...(db.settings || {}), ...patch };
-    saveDB(db);
-    return db.settings;
+    const next = Object.assign(getSettings(), patch || {});
+    write(K_SETTINGS, next);
+    return next;
   }
 
-  function recordMatch(result) {
-    /* result = { mode, difficulty, roleId, won, knockedOut, cardsLeft, durationSec, skillsUsed, reason } */
-    const s = ensureGuest();
-    const entry = {
-      id: Date.now(),
-      date: new Date().toISOString(),
-      mode: result.mode || "uno_role",
-      difficulty: result.difficulty || "normal",
-      roleId: result.roleId || null,
-      won: !!result.won,
-      knockedOut: !!result.knockedOut,
-      cardsLeft: result.cardsLeft ?? 0,
-      durationSec: result.durationSec ?? 0,
-      skillsUsed: result.skillsUsed ?? 0,
-      reason: result.reason || ""
+  function getAudio() {
+    return Object.assign({ muted: false, sfx: true, bgm: true, volume: 0.42 }, read(K_AUDIO, {}));
+  }
+  function saveAudio(patch) {
+    const next = Object.assign(getAudio(), patch || {});
+    write(K_AUDIO, next);
+    return next;
+  }
+
+  function defaultLocalProfile() {
+    return {
+      id: 'local',
+      username: 'tamu',
+      display_name: 'Tamu',
+      avatar: 'role:hacker',
+      level: 1, xp: 0, elo: 1000, solo_elo: 1000,
+      matches: 0, wins: 0, losses: 0, pvp_matches: 0, pvp_wins: 0,
+      mercy_knockouts: 0, win_streak: 0, best_streak: 0,
+      skills_used: 0, fastest_win_sec: null, roles_played: {},
+      ghoust_unlocked: false, isLocal: true
     };
-
-    const applyTo = (stats, hist) => {
-      stats.matches += 1;
-      stats.skillsUsed += entry.skillsUsed;
-      if (entry.roleId) {
-        stats.rolesPlayed[entry.roleId] = (stats.rolesPlayed[entry.roleId] || 0) + 1;
-      }
-      if (entry.won) {
-        stats.wins += 1;
-        stats.winStreak += 1;
-        if (stats.winStreak > stats.bestStreak) stats.bestStreak = stats.winStreak;
-        if (stats.fastestWinSec === null || entry.durationSec < stats.fastestWinSec) {
-          stats.fastestWinSec = entry.durationSec;
-        }
-      } else {
-        stats.losses += 1;
-        stats.winStreak = 0;
-        if (entry.knockedOut) stats.mercyKnockouts += 1;
-      }
-      hist.unshift(entry);
-      if (hist.length > 25) hist.length = 25;
-    };
-
-    if (s.type === "guest") {
-      const stats = getGuestStats();
-      const hist = getGuestHistory();
-      applyTo(stats, hist);
-      localStorage.setItem("uno_role_mrfarid_guest_stats", JSON.stringify(stats));
-      localStorage.setItem("uno_role_mrfarid_guest_hist", JSON.stringify(hist));
-      return { stats, hist };
-    } else {
-      const db = loadDB();
-      const rec = db.users[s.username];
-      if (!rec) return null;
-      rec.stats = { ...makeEmptyStats(), ...(rec.stats || {}) };
-      rec.history = Array.isArray(rec.history) ? rec.history : [];
-      applyTo(rec.stats, rec.history);
-      saveDB(db);
-      return { stats: rec.stats, hist: rec.history };
-    }
+  }
+  function getLocalProfile() {
+    return Object.assign(defaultLocalProfile(), read(K_LOCAL_PROFILE, {}));
+  }
+  function saveLocalProfile(patch) {
+    const next = Object.assign(getLocalProfile(), patch || {});
+    write(K_LOCAL_PROFILE, next);
+    return next;
   }
 
-  function hasWonEver() {
-    const u = getCurrentUser();
-    return (u.stats && u.stats.wins >= 1);
+  function getLocalHistory() {
+    return read(K_LOCAL_HISTORY, []);
+  }
+  function pushLocalHistory(entry) {
+    const arr = getLocalHistory();
+    arr.unshift(Object.assign({ created_at: new Date().toISOString() }, entry));
+    write(K_LOCAL_HISTORY, arr.slice(0, 40));
   }
 
-  function getLeaderboard() {
-    const db = loadDB();
-    const list = Object.values(db.users).map(u => {
-      const st = { ...makeEmptyStats(), ...(u.stats || {}) };
-      const wr = st.matches ? Math.round((st.wins / st.matches) * 100) : 0;
-      return {
-        username: u.username,
-        displayName: u.displayName,
-        avatar: u.avatar || "👑",
-        wins: st.wins,
-        matches: st.matches,
-        winRate: wr,
-        bestStreak: st.bestStreak
-      };
+  function recordLocalMatch(opts) {
+    const p = getLocalProfile();
+    const { matchType = 'solo', won = false, knockedOut = false, difficulty = 'normal',
+            roleId = null, mode = 'uno_role', placement = 1, playerCount = 4,
+            cardsLeft = 0, durationSec = 0, skillsUsed = 0, reason = '', roomCode = null } = opts;
+    const baseElo = matchType === 'pvp_ranked' ? p.elo : p.solo_elo;
+    const { eloDelta, xpGain } = window.UnoRank.computeLocalDelta({
+      matchType, difficulty, won, knockedOut, placement, playerCount,
+      currentElo: baseElo, skillsUsed, winStreak: p.win_streak
     });
-    list.sort((a, b) => b.wins - a.wins || b.winRate - a.winRate || b.bestStreak - a.bestStreak);
-    return list;
-  }
+    const xpRes = window.UnoRank.addXp(p.level, p.xp, xpGain);
+    const nextStreak = won ? p.win_streak + 1 : 0;
+    const rolesPlayed = Object.assign({}, p.roles_played || {});
+    if (roleId) rolesPlayed[roleId] = (rolesPlayed[roleId] || 0) + 1;
 
-  function exportAllData() {
-    const db = loadDB();
-    const payload = {
-      app: "UNO Role by Mrfarid",
-      exportedAt: new Date().toISOString(),
-      db
+    const updated = saveLocalProfile({
+      level: xpRes.level,
+      xp: xpRes.xp,
+      elo: matchType === 'pvp_ranked' ? Math.max(100, p.elo + eloDelta) : p.elo,
+      solo_elo: matchType === 'solo' ? Math.max(100, p.solo_elo + eloDelta) : p.solo_elo,
+      matches: p.matches + 1,
+      wins: p.wins + (won ? 1 : 0),
+      losses: p.losses + (won ? 0 : 1),
+      pvp_matches: p.pvp_matches + (matchType.startsWith('pvp_') ? 1 : 0),
+      pvp_wins: p.pvp_wins + (matchType.startsWith('pvp_') && won ? 1 : 0),
+      mercy_knockouts: p.mercy_knockouts + (knockedOut ? 1 : 0),
+      win_streak: nextStreak,
+      best_streak: Math.max(p.best_streak, nextStreak),
+      skills_used: p.skills_used + (skillsUsed || 0),
+      fastest_win_sec: won && durationSec > 0 ? Math.min(p.fastest_win_sec || 999999, durationSec) : p.fastest_win_sec,
+      roles_played: rolesPlayed,
+      ghoust_unlocked: p.ghoust_unlocked || won
+    });
+
+    pushLocalHistory({
+      mode, match_type: matchType, difficulty, role_id: roleId, room_code: roomCode,
+      placement, player_count: playerCount, won, knocked_out: knockedOut,
+      cards_left: cardsLeft, duration_sec: durationSec, skills_used: skillsUsed,
+      elo_delta: eloDelta, xp_gained: xpGain, reason
+    });
+
+    return {
+      profile: updated, elo_delta: eloDelta, xp_gained: xpGain,
+      old_level: xpRes.oldLevel, new_level: xpRes.level, leveled_up: xpRes.leveledUp
     };
-    return JSON.stringify(payload, null, 2);
   }
 
-  function importAllData(jsonText) {
-    try {
-      const parsed = JSON.parse(jsonText);
-      const db = parsed.db || parsed;
-      if (!db || typeof db.users !== "object") {
-        return { ok: false, msg: "Format file JSON tidak valid." };
-      }
-      saveDB(db);
-      return { ok: true, msg: `Berhasil impor ${Object.keys(db.users).length} akun!` };
-    } catch (_) {
-      return { ok: false, msg: "File JSON rusak / gagal dibaca." };
+  function setMpHandoff(data) {
+    try { sessionStorage.setItem(K_MP_HANDOFF, JSON.stringify(data)); } catch (_) {}
+  }
+  function getMpHandoff() {
+    try { const raw = sessionStorage.getItem(K_MP_HANDOFF); return raw ? JSON.parse(raw) : null; }
+    catch (_) { return null; }
+  }
+  function clearMpHandoff() {
+    try { sessionStorage.removeItem(K_MP_HANDOFF); } catch (_) {}
+  }
+
+  function clearAll() {
+    [K_SETTINGS, K_LOCAL_PROFILE, K_LOCAL_HISTORY, K_AUDIO].forEach(k => localStorage.removeItem(k));
+  }
+
+  return {
+    getClientId, getSettings, saveSettings, getAudio, saveAudio,
+    getLocalProfile, saveLocalProfile, getLocalHistory, recordLocalMatch,
+    setMpHandoff, getMpHandoff, clearMpHandoff, clearAll
+  };
+})();
+
+// ---- Compatibility shims for engine.js & game controllers ----
+(function () {
+  const S = window.UnoStorage;
+  const origGetSettings = S.getSettings;
+  const origSaveSettings = S.saveSettings;
+
+  S.getSettings = function () {
+    const s = origGetSettings();
+    const a = S.getAudio();
+    return Object.assign({}, s, {
+      mercyLimit: Number(s.mercyLimit) || 25,
+      sfxEnabled: !a.muted && a.sfx !== false,
+      musicEnabled: !a.muted && a.bgm !== false
+    });
+  };
+  S.saveSettings = function (patch) {
+    if (patch && ('sfxEnabled' in patch || 'musicEnabled' in patch)) {
+      const audioPatch = {};
+      if ('sfxEnabled' in patch) audioPatch.sfx = !!patch.sfxEnabled;
+      if ('musicEnabled' in patch) audioPatch.bgm = !!patch.musicEnabled;
+      if (audioPatch.sfx || audioPatch.bgm) audioPatch.muted = false;
+      S.saveAudio(audioPatch);
     }
-  }
-
-  window.UnoStorage = {
-    DEFAULT_SETTINGS,
-    getCurrentUser,
-    register,
-    login,
-    logout,
-    updateProfile,
-    getSettings,
-    saveSettings,
-    recordMatch,
-    hasWonEver,
-    getLeaderboard,
-    exportAllData,
-    importAllData
+    return origSaveSettings(patch);
+  };
+  S.getCurrentUser = function () {
+    const b = window.UnoBackend ? window.UnoBackend.getState() : null;
+    const p = (b && b.profile) ? b.profile : S.getLocalProfile();
+    return Object.assign({}, p, {
+      displayName: p.display_name || p.displayName || 'Tamu',
+      username: p.username || 'tamu',
+      wins: Number(p.wins || 0),
+      losses: Number(p.losses || 0),
+      matches: Number(p.matches || 0),
+      ghoustUnlocked: !!p.ghoust_unlocked
+    });
+  };
+  S.hasWonEver = function () {
+    const u = S.getCurrentUser();
+    return !!(u.ghoustUnlocked || u.wins > 0);
+  };
+  S.recordMatch = function (opts) {
+    return S.recordLocalMatch(opts);
   };
 })();

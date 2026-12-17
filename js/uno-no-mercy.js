@@ -1,34 +1,32 @@
 /* Controller for uno-no-mercy.html */
-document.addEventListener("DOMContentLoaded", () => {
-  const game = UnoEngine.createGame("no_mercy");
+document.addEventListener('DOMContentLoaded', async () => {
+  if (window.UnoBackend) await window.UnoBackend.init();
+  const game = UnoEngine.createGame('no_mercy');
 
-  const sfxBtn = document.getElementById("btn-toggle-sfx");
-  const musBtn = document.getElementById("btn-toggle-music");
-
+  const sfxBtn = document.getElementById('btn-toggle-sfx');
+  const musBtn = document.getElementById('btn-toggle-music');
   function syncAudioButtons() {
-    const s = UnoStorage.getSettings();
-    if (sfxBtn) sfxBtn.textContent = s.sfxEnabled ? "🔊 SFX" : "🔇 SFX";
-    if (musBtn) musBtn.textContent = s.musicEnabled ? "🎵 Musik" : "🎵 Off";
+    const s = UnoStorage.getAudio();
+    if (sfxBtn) sfxBtn.textContent = (!s.muted && s.sfx) ? 'SFX On' : 'SFX Off';
+    if (musBtn) musBtn.textContent = (!s.muted && s.bgm) ? 'Musik On' : 'Musik Off';
   }
   if (sfxBtn) sfxBtn.onclick = () => {
-    const s = UnoStorage.getSettings();
-    UnoStorage.saveSettings({ sfxEnabled: !s.sfxEnabled });
+    const s = UnoStorage.getAudio();
+    UnoStorage.saveAudio({ sfx: !s.sfx, muted: false });
     UnoAudio.refreshSettings(); syncAudioButtons();
   };
   if (musBtn) musBtn.onclick = () => {
-    const s = UnoStorage.getSettings();
-    UnoStorage.saveSettings({ musicEnabled: !s.musicEnabled });
-    UnoAudio.unlock(); UnoAudio.refreshSettings(); syncAudioButtons();
+    UnoAudio.unlock();
+    UnoAudio.toggleBgm();
+    syncAudioButtons();
   };
-
-  document.getElementById("btn-rematch")?.addEventListener("click", () => {
-    document.getElementById("gameover-modal").classList.remove("open");
-    game.start();
-  });
-  document.getElementById("btn-restart-top")?.addEventListener("click", () => {
-    if (confirm("Ulang permainan dari awal?")) game.start();
-  });
-
   syncAudioButtons();
-  game.start();
+
+  const goRestart = document.getElementById('go-restart');
+  if (goRestart) goRestart.onclick = () => game.startNewGame();
+  const btnRestart = document.getElementById('btn-restart-top');
+  if (btnRestart) btnRestart.onclick = () => game.startNewGame();
+
+  document.addEventListener('pointerdown', () => UnoAudio.unlock(), { once: true });
+  game.startNewGame();
 });

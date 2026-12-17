@@ -472,7 +472,7 @@
           const rTag = state.isRoleMode && p.roleId ? ` • ${getRole(p.roleId).name}` : "";
           return `<button class="target-btn" data-pid="${p.id}">
             <span>${p.avatar} ${p.name}${rTag}</span>
-            <span style="color:var(--gold-bright)">${p.hand.length} Kartu</span>
+            <span style="color:var(--brass-bright)">${p.hand.length} Kartu</span>
           </button>`;
         }).join("")}</div>`,
         onBind(body, done) {
@@ -618,17 +618,50 @@
       UnoAudio.play(won ? "win" : "lose");
       if (won) launchConfetti(4800);
 
-      const saved = UnoStorage.recordMatch({
-        mode: state.mode,
-        difficulty: state.difficulty,
-        roleId: human.roleId,
-        won,
-        knockedOut: humanKnockedOut,
-        cardsLeft: human.hand.length,
-        durationSec,
-        skillsUsed: state.skillsUsedByHuman,
-        reason
-      });
+      const handoff = UnoStorage.getMpHandoff();
+      const matchType = handoff ? (handoff.isRanked ? "pvp_ranked" : "pvp_casual") : "solo";
+      const placement = [...state.players].sort((a, b) => {
+        if (winner && a.id === winner.id) return -1;
+        if (winner && b.id === winner.id) return 1;
+        if (a.eliminated !== b.eliminated) return a.eliminated ? 1 : -1;
+        return a.hand.length - b.hand.length;
+      }).findIndex(p => p.id === 0) + 1;
+      const oppElos = handoff && Array.isArray(handoff.players)
+        ? handoff.players.filter(p => p.client_id !== UnoStorage.getClientId()).map(p => p.elo || 1000)
+        : [];
+      const saved = UnoStorage.getLocalProfile();
+      if (window.UnoBackend && typeof window.UnoBackend.recordMatchResult === "function") {
+        window.UnoBackend.recordMatchResult({
+          mode: state.mode,
+          matchType,
+          difficulty: state.difficulty,
+          roleId: human.roleId,
+          roomCode: handoff ? handoff.roomCode : null,
+          placement,
+          playerCount: state.players.length,
+          won,
+          knockedOut: humanKnockedOut,
+          cardsLeft: human.hand.length,
+          durationSec,
+          skillsUsed: state.skillsUsedByHuman,
+          opponentElos: oppElos,
+          reason
+        }).then(res => {
+          const statsBox = el("go-stats");
+          if (statsBox && res && res.profile) {
+            const prof = res.profile;
+            const eloVal = matchType === "pvp_ranked" ? prof.elo : prof.solo_elo;
+            const eloTag = matchType === "pvp_ranked" ? "PvP Elo" : (matchType === "pvp_casual" ? "Casual" : "Solo Elo");
+            const dSign = (res.elo_delta || 0) >= 0 ? "+" : "";
+            const tier = window.UnoRank ? window.UnoRank.getTier(eloVal) : { name: "Bronze", color: "#DFA84B" };
+            const lvBadge = res.leveled_up ? ` • NAIK LV ${res.new_level}!` : "";
+            const elBar = document.createElement("div");
+            elBar.style.cssText = "margin-top:10px;padding:10px 12px;border-radius:9px;background:rgba(223,168,75,0.12);border:1px solid rgba(223,168,75,0.34);font-family:var(--font-mono);font-size:12px;text-align:center;";
+            elBar.innerHTML = `<strong style="color:${tier.color}">${tier.name}</strong> · ${eloTag} ${eloVal} (${matchType === "pvp_casual" ? "±0" : dSign + (res.elo_delta || 0)}) · <span style="color:var(--brass-bright)">+${res.xp_gained || 0} XP</span>${lvBadge}`;
+            statsBox.after(elBar);
+          }
+        }).catch(() => {});
+      }
 
       const unlockedGhoustNow = won && state.players[0].ghoustUnlocked === false;
       renderAll();
@@ -636,7 +669,7 @@
       const ov = el("gameover-modal");
       if (!ov) return;
       el("go-title").textContent = won ? "🏆 KAMU MENANG!" : (humanKnockedOut ? "💀 MERCY KNOCKOUT!" : "😢 KAMU KALAH");
-      el("go-title").style.color = won ? "var(--gold-bright)" : "#ff7e88";
+      el("go-title").style.color = won ? "var(--brass-bright)" : "#ff7e88";
       el("go-sub").textContent = reason + (unlockedGhoustNow ? " • Role GHOUST kini TERBUKA! 👻" : "");
 
       const rankRows = [...state.players].sort((a, b) => {
@@ -807,9 +840,35 @@
         nextIdx = state.getNextActiveIndex(nextIdx, state.direction);
       }
       state.turnStepsInRound += steps;
+      let didNewRound = false;
       while (state.turnStepsInRound >= aliveCount) {
         state.turnStepsInRound -= aliveCount;
         state.roundNumber += 1;
+        didNewRound = true;
+      }
+      if (didNewRound && !state.gameOver) {
+        const sCfg = UnoStorage.getSettings();
+        if (sCfg.autoSortEveryRound !== false) {
+          state.players.forEach(pl => {
+            if (pl && !pl.eliminated && pl.hand && pl.hand.length > 1) {
+              UnoDeck.sortHand(pl.hand);
+            }
+          });
+          setTimeout(() => {
+            const handEl = el("player-hand");
+            if (handEl) {
+              handEl.classList.remove("hand-sorted");
+              void handEl.offsetWidth;
+              handEl.classList.add("hand-sorted");
+              Array.from(handEl.children).forEach((cardEl, i) => {
+                cardEl.style.animationDelay = (Math.min(i, 12) * 28) + "ms";
+              });
+              setTimeout(() => handEl.classList.remove("hand-sorted"), 720);
+            }
+            UnoAudio.sfx("sort");
+            showToast(`Pusingan ${state.roundNumber} — kartu dirapikan otomatis`, "info");
+          }, 120);
+        }
       }
       state.turnIndex = nextIdx;
       const curr = state.players[state.turnIndex];
@@ -1453,7 +1512,7 @@
       if (turnLbl) {
         const cur = state.players[state.turnIndex];
         turnLbl.textContent = state.turnIndex === 0 ? "GILIRANMU!" : `Giliran ${cur?.name || ""}`;
-        turnLbl.style.color = state.turnIndex === 0 ? "var(--gold-bright)" : "var(--muted)";
+        turnLbl.style.color = state.turnIndex === 0 ? "var(--brass-bright)" : "var(--muted)";
       }
 
       // Player Hand Fan
@@ -1564,8 +1623,15 @@
 
     const sortBtn = el("btn-sort-hand");
     if (sortBtn) sortBtn.onclick = () => {
-      const order = { red: 0, yellow: 1, green: 2, blue: 3, wild: 4 };
-      state.players[0].hand.sort((a, b) => (order[a.color] - order[b.color]) || String(a.value).localeCompare(String(b.value)));
+      UnoDeck.sortHand(state.players[0].hand);
+      UnoAudio.sfx("sort");
+      const hEl = el("player-hand");
+      if (hEl) {
+        hEl.classList.remove("hand-sorted");
+        void hEl.offsetWidth;
+        hEl.classList.add("hand-sorted");
+        setTimeout(() => hEl.classList.remove("hand-sorted"), 680);
+      }
       UnoAudio.play("click");
       renderAll();
     };

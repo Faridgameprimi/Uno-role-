@@ -1,212 +1,235 @@
-/* =========================================================
- * UNO Role (By Mrfarid) - Procedural Web Audio Engine
- * Soundtrack groove loop + full SFX suite (zero external MP3)
- * ========================================================= */
-(function () {
-  let ctx = null;
-  let masterGain = null;
-  let musicGain = null;
-  let sfxGain = null;
-  let musicTimer = null;
-  let beatStep = 0;
-  let unlocked = false;
-  let fastMode = false;
+/* =====================================================================
+ * Web Audio Engine v2 — Club Lounge Mastering + Adaptive Music + SFX
+ * ===================================================================== */
+window.UnoAudio = (function () {
+  let ctx = null, master = null, comp = null, reverbNode = null, bgmGain = null, sfxGain = null;
+  let state = window.UnoStorage.getAudio();
+  let bgmTimer = null, bgmStep = 0, currentTrack = 'club';
 
-  const settings = () => (window.UnoStorage ? UnoStorage.getSettings() : { sfxEnabled: true, musicEnabled: true, volume: 0.55 });
-
-  function initCtx() {
-    if (ctx) return true;
-    try {
+  function ensure() {
+    if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return false;
+      if (!AC) return null;
       ctx = new AC();
-      masterGain = ctx.createGain();
-      musicGain = ctx.createGain();
-      sfxGain = ctx.createGain();
-      musicGain.connect(masterGain);
-      sfxGain.connect(masterGain);
-      masterGain.connect(ctx.destination);
-      applyVolumes();
-      return true;
-    } catch (_) {
-      return false;
+      comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -16; comp.knee.value = 18; comp.ratio.value = 4; comp.attack.value = 0.008; comp.release.value = 0.16;
+
+      master = ctx.createGain();
+      master.gain.value = state.muted ? 0 : (state.volume ?? 0.42);
+      master.connect(comp);
+      comp.connect(ctx.destination);
+
+      bgmGain = ctx.createGain(); bgmGain.gain.value = state.bgm ? 0.28 : 0; bgmGain.connect(master);
+      sfxGain = ctx.createGain(); sfxGain.gain.value = state.sfx ? 0.92 : 0; sfxGain.connect(master);
+
+      // Subtle club room impulse response
+      try {
+        const len = Math.floor(ctx.sampleRate * 0.55);
+        const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = buf.getChannelData(ch);
+          for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8) * 0.35;
+        }
+        reverbNode = ctx.createConvolver();
+        reverbNode.buffer = buf;
+        const rvGain = ctx.createGain(); rvGain.gain.value = 0.16;
+        reverbNode.connect(rvGain); rvGain.connect(master);
+      } catch (_) {}
     }
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return ctx;
   }
 
-  function applyVolumes() {
-    if (!ctx) return;
-    const s = settings();
-    masterGain.gain.value = Math.max(0, Math.min(1, s.volume ?? 0.55));
-    musicGain.gain.value = s.musicEnabled ? 0.24 : 0;
-    sfxGain.gain.value = s.sfxEnabled ? 0.85 : 0;
-  }
-
-  function unlock() {
-    if (!initCtx()) return;
-    if (ctx.state === "suspended") ctx.resume().catch(() => {});
-    unlocked = true;
-    applyVolumes();
-    if (settings().musicEnabled && !musicTimer) startMusic();
-  }
-
-  function tone(freq, dur, type = "triangle", vol = 0.25, dest = sfxGain, delay = 0, slideTo = null) {
-    if (!ctx || !dest) return;
-    const t0 = ctx.currentTime + delay;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
+  function tone(freq, dur, type = 'triangle', vol = 0.18, slideTo = null, delay = 0, useReverb = false, bus = null) {
+    const c = ensure(); if (!c) return;
+    const t = c.currentTime + delay;
+    const osc = c.createOscillator();
+    const g = c.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, t0);
-    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(vol, t0 + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.frequency.setValueAtTime(freq, t);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(25, slideTo), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     osc.connect(g);
-    g.connect(dest);
-    osc.start(t0);
-    osc.stop(t0 + dur + 0.02);
+    const out = bus || sfxGain;
+    g.connect(out);
+    if (useReverb && reverbNode) g.connect(reverbNode);
+    osc.start(t); osc.stop(t + dur + 0.03);
   }
 
-  function noise(dur = 0.08, vol = 0.16, freq = 1800, dest = sfxGain, delay = 0) {
-    if (!ctx || !dest) return;
-    const bufSize = Math.floor(ctx.sampleRate * dur);
-    const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const filter = ctx.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.value = freq;
-    filter.Q.value = 1.4;
-    const g = ctx.createGain();
-    const t0 = ctx.currentTime + delay;
-    g.gain.setValueAtTime(vol, t0);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    src.connect(filter);
-    filter.connect(g);
-    g.connect(dest);
-    src.start(t0);
+  function noise(dur, vol = 0.12, cutoff = 1800, q = 0.8, delay = 0, type = 'bandpass') {
+    const c = ensure(); if (!c) return;
+    const len = Math.max(1, Math.floor(c.sampleRate * dur));
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = c.createBufferSource(); src.buffer = buf;
+    const flt = c.createBiquadFilter(); flt.type = type; flt.frequency.value = cutoff; flt.Q.value = q;
+    const g = c.createGain(); g.gain.value = vol;
+    src.connect(flt); flt.connect(g); g.connect(sfxGain);
+    src.start(c.currentTime + delay);
   }
 
-  // Groovy casino/lounge chord loop (Dm9 -> G13 -> Cmaj9 -> A7)
-  const BASS = [73.42, 73.42, 98.0, 98.0, 65.41, 65.41, 55.0, 55.0];
-  const CHORDS = [
-    [293.66, 349.23, 440.0, 523.25],
-    [246.94, 329.63, 392.0, 493.88],
-    [261.63, 329.63, 392.0, 493.88],
-    [220.0,  277.18, 329.63, 392.0]
-  ];
-  const MEL = [587.33, 0, 523.25, 440.0, 493.88, 0, 392.0, 440.0, 523.25, 0, 659.25, 587.33, 440.0, 392.0, 329.63, 0];
-
-  function musicTick() {
-    if (!ctx || !settings().musicEnabled || ctx.state !== "running") return;
-    const step = beatStep % 16;
-    const bar = Math.floor(step / 4);
-    // Bass
-    if (step % 2 === 0) {
-      tone(BASS[Math.floor(step / 2)], 0.22, "triangle", 0.34, musicGain);
-    }
-    // Electric piano chords
-    if (step % 4 === 0) {
-      CHORDS[bar].forEach((n, idx) => tone(n, 0.55, "sine", 0.08, musicGain, idx * 0.015));
-    }
-    // Soft lead melody
-    const m = MEL[step];
-    if (m) tone(m, 0.16, "triangle", 0.085, musicGain);
-    // Hi-hat pulse
-    noise(0.035, step % 2 === 0 ? 0.045 : 0.025, 6500, musicGain);
-    beatStep++;
-  }
-
-  function startMusic() {
-    stopMusic();
-    const interval = fastMode ? 210 : 275;
-    musicTimer = setInterval(musicTick, interval);
-  }
-
-  function stopMusic() {
-    if (musicTimer) {
-      clearInterval(musicTimer);
-      musicTimer = null;
-    }
-  }
-
-  function setFastMode(isFast) {
-    if (fastMode === isFast) return;
-    fastMode = isFast;
-    if (musicTimer && settings().musicEnabled) startMusic();
-  }
-
-  function play(name) {
-    if (!unlocked) initCtx();
-    if (!ctx || !settings().sfxEnabled) return;
-    applyVolumes();
+  function sfx(name) {
+    if (state.muted || !state.sfx) return;
+    ensure();
     switch (name) {
-      case "click":   tone(680, 0.055, "sine", 0.14); break;
-      case "deal":    noise(0.05, 0.14, 2400); tone(380, 0.04, "triangle", 0.06, sfxGain, 0, 260); break;
-      case "place":   noise(0.075, 0.22, 1100); tone(210, 0.09, "triangle", 0.24, sfxGain, 0, 95); break;
-      case "draw":    noise(0.07, 0.15, 2900); tone(320, 0.08, "sine", 0.09, sfxGain, 0, 480); break;
-      case "shuffle":
-        for (let i = 0; i < 6; i++) noise(0.04, 0.11, 2100 + i * 220, sfxGain, i * 0.045);
+      case 'click':   tone(520, 0.05, 'triangle', 0.12, 340); break;
+      case 'play':    noise(0.07, 0.18, 2200, 1.0); tone(300, 0.08, 'triangle', 0.14, 155); break;
+      case 'draw':    noise(0.09, 0.14, 1400, 0.7); tone(210, 0.09, 'sine', 0.08, 340); break;
+      case 'shuffle':
+        for (let i = 0; i < 6; i++) noise(0.045, 0.11, 2100 + i * 240, 1.1, i * 0.042);
         break;
-      case "tick":    tone(920, 0.04, "square", 0.08); break;
-      case "urgent":  tone(1040, 0.07, "sawtooth", 0.12); tone(1280, 0.09, "sawtooth", 0.12, sfxGain, 0.09); break;
-      case "error":   tone(210, 0.14, "sawtooth", 0.15, sfxGain, 0, 140); break;
-      case "uno":
-        tone(587.33, 0.12, "triangle", 0.28);
-        tone(880, 0.28, "triangle", 0.30, sfxGain, 0.1);
+      case 'sort':
+        [330, 392, 494, 587].forEach((f, i) => tone(f, 0.09, 'sine', 0.075, f * 1.03, i * 0.036, true));
         break;
-      case "gimmick":
-        tone(160, 0.28, "sawtooth", 0.28, sfxGain, 0, 58);
-        noise(0.18, 0.25, 750);
-        break;
-      case "skill":
-        tone(440, 0.12, "sine", 0.22);
-        tone(659.25, 0.14, "triangle", 0.22, sfxGain, 0.08);
-        tone(880, 0.26, "sine", 0.26, sfxGain, 0.16);
-        break;
-      case "shield":
-        tone(520, 0.18, "triangle", 0.24, sfxGain, 0, 1080);
-        tone(1040, 0.24, "sine", 0.18, sfxGain, 0.09, 680);
-        break;
-      case "burn":
-        noise(0.35, 0.30, 620);
-        tone(220, 0.28, "sawtooth", 0.16, sfxGain, 0, 90);
-        break;
-      case "rewind":
-        tone(900, 0.28, "sawtooth", 0.16, sfxGain, 0, 180);
-        tone(720, 0.24, "sine", 0.15, sfxGain, 0.14, 140);
-        break;
-      case "hack":
-        [920, 1240, 760, 1520].forEach((f, i) => tone(f, 0.055, "square", 0.12, sfxGain, i * 0.045));
-        break;
-      case "lock":
-        tone(480, 0.08, "square", 0.16);
-        tone(240, 0.14, "square", 0.2, sfxGain, 0.07);
-        break;
-      case "win":
-        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.36, "triangle", 0.26, sfxGain, i * 0.11));
-        break;
-      case "lose":
-        [392.0, 349.23, 311.13, 261.63].forEach((f, i) => tone(f, 0.28, "sawtooth", 0.16, sfxGain, i * 0.14));
-        break;
+      case 'stack':   tone(160, 0.22, 'sawtooth', 0.16, 75); tone(392, 0.18, 'triangle', 0.14, 523, 0.05, true); break;
+      case 'shield':  tone(440, 0.24, 'sine', 0.16, 660, 0, true); tone(660, 0.3, 'triangle', 0.14, 880, 0.07, true); break;
+      case 'fire':    noise(0.32, 0.24, 650, 0.6, 0, 'lowpass'); tone(150, 0.28, 'sawtooth', 0.16, 52); break;
+      case 'rewind':  tone(640, 0.26, 'sine', 0.14, 210, 0, true); tone(460, 0.22, 'triangle', 0.12, 860, 0.14, true); break;
+      case 'hack':    [880, 1175, 659, 1318].forEach((f, i) => tone(f, 0.07, 'square', 0.075, null, i * 0.055)); break;
+      case 'slam':    tone(110, 0.36, 'triangle', 0.28, 36); noise(0.2, 0.22, 950, 0.7); break;
+      case 'skill':   tone(350, 0.16, 'triangle', 0.15, 720, 0, true); tone(700, 0.22, 'sine', 0.14, 1050, 0.08, true); break;
+      case 'uno':     [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.15, 'triangle', 0.17, null, i * 0.06, true)); break;
+      case 'win':     [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.36, 'triangle', 0.2, null, i * 0.095, true)); break;
+      case 'lose':    [330, 294, 262, 196].forEach((f, i) => tone(f, 0.28, 'sawtooth', 0.11, f * 0.94, i * 0.12, true)); break;
+      case 'tick':    tone(940, 0.04, 'sine', 0.09); break;
+      case 'join':    tone(523, 0.12, 'sine', 0.14, null, 0, true); tone(659, 0.16, 'sine', 0.14, null, 0.08, true); break;
+      case 'chat':    tone(698, 0.08, 'sine', 0.09, 880); break;
+      case 'ko':      tone(190, 0.48, 'sawtooth', 0.22, 48); noise(0.32, 0.24, 520, 0.5, 0, 'lowpass'); break;
+      default: break;
     }
   }
 
-  function refreshSettings() {
-    applyVolumes();
-    if (unlocked) {
-      if (settings().musicEnabled) {
-        if (!musicTimer) startMusic();
-      } else {
-        stopMusic();
+  // Soft Rhodes-style club chords + upright bass groove
+  const TRACKS = {
+    club: {
+      ms: 420,
+      chords: [
+        [220, 261.6, 329.6, 392],   // Am7
+        [174.6, 220, 261.6, 329.6], // Fmaj7
+        [196, 246.9, 293.7, 349.2], // G7
+        [164.8, 196, 246.9, 293.7]  // Em7
+      ],
+      bass: [110, 110, 87.3, 87.3, 98, 98, 82.4, 98],
+      mel: [0, 659.2, 0, 587.3, 523.3, 0, 493.9, 0]
+    },
+    tension: {
+      ms: 330,
+      chords: [
+        [146.8, 174.6, 220, 261.6], // Dm7
+        [130.8, 164.8, 196, 233.1], // C7
+        [116.5, 146.8, 174.6, 220], // Bbmaj7
+        [110, 138.6, 164.8, 220]    // A7
+      ],
+      bass: [73.4, 0, 73.4, 87.3, 65.4, 0, 65.4, 82.4],
+      mel: [587.3, 0, 523.3, 587.3, 440, 0, 493.9, 0]
+    },
+    mercy: {
+      ms: 255,
+      chords: [
+        [164.8, 196, 246.9], [164.8, 196, 246.9],
+        [146.8, 174.6, 220], [130.8, 164.8, 196]
+      ],
+      bass: [82.4, 82.4, 98, 82.4, 73.4, 73.4, 65.4, 82.4],
+      mel: [659.2, 659.2, 784, 659.2, 587.3, 0, 523.3, 659.2]
+    }
+  };
+
+  function setTrack(name) {
+    if (TRACKS[name]) currentTrack = name;
+  }
+
+  function startBgm(trackName) {
+    if (trackName) setTrack(trackName);
+    if (bgmTimer || state.muted || !state.bgm) return;
+    ensure();
+    bgmStep = 0;
+    const tick = () => {
+      if (state.muted || !state.bgm) { stopBgm(); return; }
+      const tr = TRACKS[currentTrack] || TRACKS.club;
+      const bar = Math.floor(bgmStep / 8) % tr.chords.length;
+      const step = bgmStep % 8;
+      // Soft pad on beat 1
+      if (step === 0) {
+        tr.chords[bar].forEach((f, idx) => {
+          tone(f, (tr.ms * 6) / 1000, 'sine', 0.032, null, idx * 0.015, true, bgmGain);
+        });
       }
-    }
+      // Walking bass
+      const bf = tr.bass[step];
+      if (bf) tone(bf, (tr.ms * 0.85) / 1000, 'triangle', 0.095, bf * 0.99, 0, false, bgmGain);
+      // Light brushed hat
+      if (step % 2 === 1 && ctx) {
+        const len = Math.floor(ctx.sampleRate * 0.032);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) * 0.08;
+        const src = ctx.createBufferSource(); src.buffer = buf;
+        const flt = ctx.createBiquadFilter(); flt.type = 'highpass'; flt.frequency.value = 5400;
+        src.connect(flt); flt.connect(bgmGain); src.start();
+      }
+      // Sparse electric piano chime
+      const mf = tr.mel[step];
+      if (mf && bgmStep % 16 >= 8) {
+        tone(mf, 0.24, 'sine', 0.045, null, 0, true, bgmGain);
+      }
+      bgmStep++;
+      bgmTimer = setTimeout(tick, tr.ms);
+    };
+    tick();
   }
 
-  // Auto-unlock on first gesture
-  document.addEventListener("pointerdown", () => { if (!unlocked) unlock(); }, { once: true });
-  document.addEventListener("keydown", () => { if (!unlocked) unlock(); }, { once: true });
+  function stopBgm() {
+    if (bgmTimer) { clearTimeout(bgmTimer); bgmTimer = null; }
+  }
 
-  window.UnoAudio = { unlock, play, startMusic, stopMusic, setFastMode, refreshSettings };
+  function setMuted(m) {
+    state = window.UnoStorage.saveAudio({ muted: !!m });
+    if (master) master.gain.value = state.muted ? 0 : state.volume;
+    if (state.muted) stopBgm();
+    else if (state.bgm) startBgm();
+    return state;
+  }
+  function toggleMute() { return setMuted(!state.muted); }
+  function toggleBgm() {
+    state = window.UnoStorage.saveAudio({ bgm: !state.bgm });
+    if (bgmGain) bgmGain.gain.value = state.bgm ? 0.28 : 0;
+    if (!state.bgm) stopBgm(); else if (!state.muted) startBgm();
+    return state;
+  }
+  function unlock() { ensure(); if (!state.muted && state.bgm) startBgm(); }
+
+  return { sfx, startBgm, stopBgm, setTrack, toggleMute, toggleBgm, unlock, getState: () => state };
+})();
+
+// ---- Compatibility shims for engine.js & game controllers ----
+(function () {
+  const A = window.UnoAudio;
+  A.play = function (name) {
+    const map = {
+      card_play: 'play', play: 'play', draw: 'draw', card_draw: 'draw',
+      skip: 'click', reverse: 'rewind', shuffle: 'shuffle', sort: 'sort',
+      stack: 'stack', draw_plus: 'stack', roulette: 'rewind',
+      discard_all: 'fire', fire: 'fire', shield: 'shield', shield_block: 'shield',
+      hacker: 'hack', hack: 'hack', rewind: 'rewind', skill: 'skill',
+      bounty: 'lock', knockout: 'ko', ko: 'ko', uno: 'uno',
+      win: 'win', lose: 'lose', tick: 'tick', click: 'click',
+      join: 'join', chat: 'chat', slam: 'slam'
+    };
+    A.sfx(map[name] || name || 'click');
+  };
+  A.setFastMode = function (isFast) {
+    A.setTrack(isFast ? 'mercy' : 'club');
+  };
+  A.refreshSettings = function () {
+    const st = window.UnoStorage.getAudio();
+    if (st.muted || !st.bgm) A.stopBgm();
+    else A.startBgm();
+  };
+  A.toggleSfx = function () {
+    const st = window.UnoStorage.getAudio();
+    window.UnoStorage.saveAudio({ sfx: !st.sfx });
+  };
 })();
