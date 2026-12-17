@@ -1,6 +1,7 @@
 /* Controller for uno-role.html */
 document.addEventListener('DOMContentLoaded', async () => {
   if (window.UnoBackend) await window.UnoBackend.init();
+  if (window.UnoBackend.fetchRoleCatalog) window.UnoRoles.addCustomRoles(await window.UnoBackend.fetchRoleCatalog());
   const game = UnoEngine.createGame('uno_role');
   const mpSession = window.UnoMultiplayerGame ? window.UnoMultiplayerGame.attach(game) : null;
 
@@ -20,6 +21,41 @@ document.addEventListener('DOMContentLoaded', async () => {
     UnoAudio.unlock();
     UnoAudio.toggleBgm();
     syncAudioButtons();
+
+  // Compact in-game audio/settings sheet.
+  const settingsModal = document.getElementById('game-settings-modal');
+  const openSettings = document.getElementById('btn-open-game-settings');
+  const closeSettings = document.getElementById('game-settings-close');
+  const resumeSettings = document.getElementById('game-settings-resume');
+  const closeSettingsModal = () => settingsModal?.classList.remove('open');
+  if (openSettings && settingsModal) openSettings.onclick = () => settingsModal.classList.add('open');
+  if (closeSettings) closeSettings.onclick = closeSettingsModal;
+  if (resumeSettings) resumeSettings.onclick = closeSettingsModal;
+  const audioState = UnoStorage.getAudio();
+  const musicVolume = document.getElementById('music-volume');
+  const sfxVolume = document.getElementById('sfx-volume');
+  if (musicVolume) musicVolume.value = Math.round((audioState.volume ?? 0.42) * 100);
+  if (sfxVolume) sfxVolume.value = Math.round((audioState.sfxVolume ?? 0.92) * 100);
+  musicVolume?.addEventListener('input', () => {
+    const a = UnoStorage.getAudio(); UnoStorage.saveAudio({ bgmVolume: Number(musicVolume.value) / 100 });
+    UnoAudio.refreshSettings();
+  });
+  sfxVolume?.addEventListener('input', () => {
+    UnoStorage.saveAudio({ sfxVolume: Number(sfxVolume.value) / 100 }); UnoAudio.refreshSettings();
+  });
+  const eventFeed = document.getElementById('event-feed-items');
+  const originalLog = document.getElementById('last-log');
+  if (eventFeed && originalLog) {
+    const observer = new MutationObserver(() => {
+      const line = originalLog.textContent.trim();
+      if (!line || line === 'Siap bermain...') return;
+      const item = document.createElement('div'); item.className = 'event-feed-line';
+      item.textContent = line; eventFeed.prepend(item);
+      while (eventFeed.children.length > 5) eventFeed.lastElementChild.remove();
+    });
+    observer.observe(originalLog, { childList: true, subtree: true, characterData: true });
+  }
+
   };
   syncAudioButtons();
 

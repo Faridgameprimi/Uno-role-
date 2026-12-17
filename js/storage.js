@@ -46,7 +46,7 @@ window.UnoStorage = (function () {
   }
 
   function getAudio() {
-    return Object.assign({ muted: false, sfx: true, bgm: true, volume: 0.42 }, read(K_AUDIO, {}));
+    return Object.assign({ muted: false, sfx: true, bgm: true, volume: 0.42, bgmVolume: 0.65, sfxVolume: 0.92 }, read(K_AUDIO, {}));
   }
   function saveAudio(patch) {
     const next = Object.assign(getAudio(), patch || {});

@@ -1229,8 +1229,17 @@
       state.busy = true;
       let consumed = false;
       let endTurnNow = false;
+      let skipNextTurn = false;
 
-      switch (role.id) {
+      if (role.isCustom) {
+        switch (role.customEffect) {
+          case 'draw_one': p.hand.push(drawFromDeck('deck')); showCallout('✨ ROLE KUSTOM', `${p.name} mengambil 1 kartu.`, 1400); setLog(`${p.name} menggunakan ${role.name}: +1 kartu.`); consumed = true; break;
+          case 'skip_next': showCallout('✨ ROLE KUSTOM', 'Giliran lawan berikutnya dilewati.', 1400); setLog(`${p.name} menggunakan ${role.name}: skip lawan berikutnya.`); consumed = true; endTurnNow = true; skipNextTurn = true; break;
+          case 'reverse': state.direction *= -1; showCallout('✨ ROLE KUSTOM', 'Arah permainan dibalik.', 1400); setLog(`${p.name} menggunakan ${role.name}: reverse.`); consumed = true; break;
+          case 'shield_once': p.shieldActive = true; showCallout('✨ ROLE KUSTOM', 'Shield aktif untuk serangan berikutnya.', 1400); setLog(`${p.name} menggunakan ${role.name}: shield.`); consumed = true; break;
+          default: if (isHuman) showToast('Role ini hanya deskriptif dan belum memiliki efek aktif.', 'info'); break;
+        }
+      } else switch (role.id) {
         case "hacker": {
           state.hackerFreeTurn = true;
           UnoAudio.play("hack");
@@ -1467,7 +1476,7 @@
       renderAll();
 
       if (endTurnNow) {
-        advanceTurn(0);
+        advanceTurn(skipNextTurn ? 1 : 0);
       } else if (isHuman && (state.multiplayerRole === 'host' || playerIdx === state.localPlayerIndex)) {
         startTurnTimer();
       }

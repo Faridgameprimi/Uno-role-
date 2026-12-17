@@ -181,6 +181,12 @@
     const pool = ROLES.filter(r => !excludeIds.includes(r.id));
     return pool[Math.floor(Math.random() * pool.length)] || ROLES[0];
   }
-
-  window.UnoRoles = { ROLES, getRole, randomRole };
+  function addCustomRoles(rows = []) {
+    rows.forEach(row => {
+      if (!row || !row.id || byId[row.id]) return;
+      const role = { id: row.id, name: row.name, cooldown: 3, cdLabel: '3 pusingan', type: 'active', accent: '#efb36d', image: row.image_url || 'assets/roles/role_back.png', short: row.short || 'Role kustom', desc: row.description || '', isCustom: true, customEffect: row.effect || 'none' };
+      ROLES.push(role); byId[role.id] = role;
+    });
+  }
+  window.UnoRoles = { ROLES, getRole, randomRole, addCustomRoles };
 })();

@@ -3,6 +3,7 @@
  * ===================================================================== */
 document.addEventListener('DOMContentLoaded', async () => {
   await window.UnoBackend.init();
+  if (window.UnoBackend.fetchRoleCatalog) window.UnoRoles.addCustomRoles(await window.UnoBackend.fetchRoleCatalog());
   window.UnoAuthUI.init();
 
   const qs = id => document.getElementById(id);
@@ -197,7 +198,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const res = await window.UnoBackend.createRoom({
       mode, isRanked, isPublic, maxPlayers, fillBots,
       roleId: roleSel ? roleSel.value : 'hacker',
-      settings: { turnSeconds: Number(qs('mp-timer').value || 20), startCards: 7, difficulty: 'hard' }
+      settings: { difficulty: 'hard' }
     });
     if (!res.ok) { window.UnoAuthUI.toast(res.msg, 'danger'); return; }
     activeRoom = res.room; activePlayers = res.players;

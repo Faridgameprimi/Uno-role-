@@ -30,6 +30,12 @@ window.UnoBackend = (function () {
     };
   }
 
+  function normalizePresence(p) {
+    if (!p || !p.last_seen) return { status: 'offline', last_seen: p?.last_seen || null };
+    const age = Date.now() - new Date(p.last_seen).getTime();
+    return { status: age < 90000 && p.status === 'online' ? 'online' : (age < 300000 ? 'away' : 'offline'), last_seen: p.last_seen };
+  }
+
   function genRoomCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let out = '';
@@ -290,6 +296,9 @@ window.UnoBackend = (function () {
     if (isRanked && !(mode === 'supabase' && currentUser)) {
       return { ok: false, msg: 'Room Ranked PvP wajib login ke akun Online.' };
     }
+    const modeSettings = await fetchModeSettings();
+    const enforced = modeSettings[isRanked ? 'ranked' : 'classic'] || { starting_cards: 7, turn_seconds: 20 };
+    settings = Object.assign({}, settings, { startCards: Number(enforced.starting_cards) || 7, turnSeconds: Number(enforced.turn_seconds) || 20 });
     const code = genRoomCode();
     const { profile, user } = getState();
     const now = new Date().toISOString();
@@ -475,6 +484,79 @@ window.UnoBackend = (function () {
     writeLocalRooms(all);
   }
 
+
+  /* ---------------- FRIENDS, PRESENCE & ADMIN ---------------- */
+  async function searchPlayers(term) {
+    await init();
+    if (mode !== 'supabase' || !currentUser) return { ok:false, msg:'Login akun online diperlukan.', rows:[] };
+    const q = String(term || '').trim().toLowerCase().replace(/[%_,]/g, '');
+    if (q.length < 3) return { ok:false, msg:'Masukkan minimal 3 karakter username.', rows:[] };
+    const { data, error } = await sb.from('profiles').select('id,username,display_name,avatar,level,elo')
+      .or(`username.ilike.%${q}%,display_name.ilike.%${q}%`).neq('id', currentUser.id).limit(12);
+    if (error) return { ok:false, msg:error.message, rows:[] };
+    const ids = (data || []).map(x=>x.id);
+    let presence = [];
+    if (ids.length) { const r = await sb.from('player_presence').select('user_id,status,last_seen').in('user_id',ids); presence = r.data || []; }
+    const map = new Map(presence.map(x=>[x.user_id,x]));
+    return { ok:true, rows:(data || []).map(x=>Object.assign({},x,{presence:normalizePresence(map.get(x.id))})) };
+  }
+  async function sendFriendRequest(username) {
+    await init();
+    if (mode !== 'supabase' || !currentUser) return {ok:false,msg:'Login akun online diperlukan.'};
+    const {data:target,error:findErr}=await sb.from('profiles').select('id,username').eq('username',String(username||'').toLowerCase()).maybeSingle();
+    if (findErr || !target) return {ok:false,msg:'Pemain tidak ditemukan.'};
+    if (target.id===currentUser.id) return {ok:false,msg:'Tidak bisa menambahkan akun sendiri.'};
+    const {error}=await sb.from('friend_requests').insert({sender_id:currentUser.id,receiver_id:target.id,status:'pending'});
+    if (error) return {ok:false,msg:error.code==='23505'?'Permintaan teman sudah pernah dikirim.':error.message};
+    return {ok:true,msg:'Permintaan teman terkirim.'};
+  }
+  async function getFriends() {
+    await init();
+    if (mode !== 'supabase' || !currentUser) return {ok:false,msg:'Login akun online diperlukan.',friends:[],incoming:[]};
+    const {data:req,error}=await sb.from('friend_requests').select('*').or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`).order('created_at',{ascending:false}).limit(100);
+    if(error)return {ok:false,msg:error.message,friends:[],incoming:[]};
+    const rows=req||[], ids=[...new Set(rows.filter(x=>x.status==='accepted').map(x=>x.sender_id===currentUser.id?x.receiver_id:x.sender_id))];
+    const incoming=rows.filter(x=>x.receiver_id===currentUser.id&&x.status==='pending');
+    const lookupIds=[...new Set([...ids,...incoming.map(x=>x.sender_id)])];
+    let profiles=[]; if(lookupIds.length){const r=await sb.from('profiles').select('id,username,display_name,avatar,level,elo').in('id',lookupIds);profiles=r.data||[];}
+    let presence=[]; if(lookupIds.length){const r=await sb.from('player_presence').select('user_id,status,last_seen').in('user_id',lookupIds);presence=r.data||[];}
+    const pm=new Map(presence.map(x=>[x.user_id,x]));
+    const decorate=x=>Object.assign({},x,{presence:normalizePresence(pm.get(x.id))});
+    return {ok:true,friends:profiles.filter(x=>ids.includes(x.id)).map(decorate),incoming:incoming.map(r=>({request:r,player:decorate(profiles.find(x=>x.id===r.sender_id)||{id:r.sender_id,username:'unknown',display_name:'Pemain'})}))};
+  }
+  async function respondFriendRequest(requestId, accept) {
+    await init(); if(mode!=='supabase'||!currentUser)return {ok:false,msg:'Login diperlukan.'};
+    const {error}=await sb.from('friend_requests').update({status:accept?'accepted':'declined'}).eq('id',requestId).eq('receiver_id',currentUser.id).eq('status','pending');
+    return error?{ok:false,msg:error.message}:{ok:true,msg:accept?'Teman ditambahkan.':'Permintaan ditolak.'};
+  }
+  async function updatePresence(status='online') {
+    await init(); if(mode!=='supabase'||!currentUser)return {ok:false};
+    const {error}=await sb.from('player_presence').upsert({user_id:currentUser.id,status,last_seen:new Date().toISOString()},{onConflict:'user_id'});
+    return {ok:!error,msg:error?.message};
+  }
+  async function fetchRoleCatalog() {
+    await init(); if(mode!=='supabase'||!sb)return [];
+    const {data}=await sb.from('role_catalog').select('id,name,short,description,effect,image_url').order('created_at',{ascending:true});
+    return data||[];
+  }
+  async function fetchRoleElo() {
+    await init(); if(mode!=='supabase'||!currentUser)return [];
+    const {data}=await sb.from('role_elo').select('role_id,elo,ranked_matches').eq('user_id',currentUser.id).order('elo',{ascending:false});
+    return data||[];
+  }
+  async function adminRequest(action, payload={}) {
+    await init(); if(mode!=='supabase'||!currentUser)return {ok:false,msg:'Login admin diperlukan.'};
+    const {data,error}=await sb.functions.invoke('uno-admin',{body:{action,...payload}});
+    if(error)return {ok:false,msg:error.message};
+    return data||{ok:false,msg:'Respons admin tidak valid.'};
+  }
+  async function fetchModeSettings() {
+    await init(); if(mode!=='supabase'||!sb)return {ranked:{starting_cards:7,turn_seconds:20},classic:{starting_cards:7,turn_seconds:30}};
+    const {data,error}=await sb.from('game_mode_settings').select('*');
+    if(error||!data?.length)return {ranked:{starting_cards:7,turn_seconds:20},classic:{starting_cards:7,turn_seconds:30}};
+    return Object.fromEntries(data.map(x=>[x.mode,x]));
+  }
+
   /* ---------------- REALTIME CHANNEL (Supabase + BroadcastChannel) ---------------- */
   function openRoomChannel(code, handlers) {
     const cleanCode = String(code || '').trim().toUpperCase();
@@ -535,6 +617,7 @@ window.UnoBackend = (function () {
     register, login, logout, updateProfile, updatePassword, uploadAvatar, fetchPlayerHistory,
     recordMatchResult, fetchMatchHistory, fetchLeaderboard,
     createRoom, listPublicRooms, getRoomSnapshot, joinRoom,
-    updateRoomPlayer, updateRoomStatus, leaveRoom, openRoomChannel, getSharedRoomChannel, onRoomEvent
+    updateRoomPlayer, updateRoomStatus, leaveRoom, openRoomChannel, getSharedRoomChannel, onRoomEvent,
+    searchPlayers, sendFriendRequest, getFriends, respondFriendRequest, updatePresence, fetchRoleElo, fetchRoleCatalog, adminRequest, fetchModeSettings
   };
 })();

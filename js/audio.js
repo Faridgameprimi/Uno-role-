@@ -19,8 +19,8 @@ window.UnoAudio = (function () {
       master.connect(comp);
       comp.connect(ctx.destination);
 
-      bgmGain = ctx.createGain(); bgmGain.gain.value = state.bgm ? 0.28 : 0; bgmGain.connect(master);
-      sfxGain = ctx.createGain(); sfxGain.gain.value = state.sfx ? 0.92 : 0; sfxGain.connect(master);
+      bgmGain = ctx.createGain(); bgmGain.gain.value = state.bgm ? (state.bgmVolume ?? 0.65) * 0.43 : 0; bgmGain.connect(master);
+      sfxGain = ctx.createGain(); sfxGain.gain.value = state.sfx ? (state.sfxVolume ?? 0.92) : 0; sfxGain.connect(master);
 
       // Subtle club room impulse response
       try {
@@ -202,7 +202,7 @@ window.UnoAudio = (function () {
   function toggleMute() { return setMuted(!state.muted); }
   function toggleBgm() {
     state = window.UnoStorage.saveAudio({ bgm: !state.bgm });
-    if (bgmGain) bgmGain.gain.value = state.bgm ? 0.28 : 0;
+    if (bgmGain) bgmGain.gain.value = state.bgm ? (state.bgmVolume ?? 0.65) * 0.43 : 0;
     if (!state.bgm) stopBgm(); else if (!state.muted) startBgm();
     return state;
   }
@@ -233,9 +233,9 @@ window.UnoAudio = (function () {
   A.refreshSettings = function () {
     const st = window.UnoStorage.getAudio();
     state = st;
-    if (sfxGain) sfxGain.gain.value = (!st.muted && st.sfx) ? 0.92 : 0;
+    if (sfxGain) sfxGain.gain.value = (!st.muted && st.sfx) ? (st.sfxVolume ?? 0.92) : 0;
     if (master) master.gain.value = st.muted ? 0 : (st.volume ?? 0.42);
-    if (bgmGain) bgmGain.gain.value = (!st.muted && st.bgm) ? 0.28 : 0;
+    if (bgmGain) bgmGain.gain.value = (!st.muted && st.bgm) ? (st.bgmVolume ?? 0.65) * 0.43 : 0;
     if (st.muted || !st.bgm) A.stopBgm();
     else A.startBgm();
   };
@@ -243,6 +243,6 @@ window.UnoAudio = (function () {
     const st = window.UnoStorage.getAudio();
     const next = window.UnoStorage.saveAudio({ sfx: !st.sfx });
     state = next;
-    if (sfxGain) sfxGain.gain.value = (!next.muted && next.sfx) ? 0.92 : 0;
+    if (sfxGain) sfxGain.gain.value = (!next.muted && next.sfx) ? (next.sfxVolume ?? 0.92) : 0;
   };
 })();
