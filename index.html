@@ -224,6 +224,7 @@
       <div class="tabs">
         <button class="tab-btn active" id="tab-login">Login</button>
         <button class="tab-btn" id="tab-register">Register</button>
+        <button class="tab-btn" id="tab-profile" style="display:none;">Edit Profil</button>
       </div>
       <div class="form-msg" id="auth-msg"></div>
 
@@ -242,6 +243,15 @@
           <div class="avatar-picker" id="avatar-picker"></div>
         </div>
         <button type="submit" class="btn btn-emerald" style="width:100%;">Daftar &amp; Simpan Data</button>
+      </form>
+
+      <form id="form-profile" style="display:none;">
+        <div class="field"><label>Nama Tampilan</label><input id="prof-name" required placeholder="Nama kamu"></div>
+        <div class="field">
+          <label>Pilih Avatar</label>
+          <div class="avatar-picker" id="prof-avatar-picker"></div>
+        </div>
+        <button type="submit" class="btn btn-gold" style="width:100%;">Simpan Perubahan Profil</button>
       </form>
     </div>
   </div>

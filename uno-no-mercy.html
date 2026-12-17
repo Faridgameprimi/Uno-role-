@@ -30,7 +30,7 @@
   <!-- Tabletop Felt Arena -->
   <main class="arena-wrap">
     <section class="table-felt" id="table-felt">
-      <div class="table-watermark">UNO ROLE • MRFARID</div>
+      <div class="table-watermark">UNO NO MERCY • MRFARID</div>
 
       <div class="seat-top" id="seat-top"></div>
       <div class="seat-left" id="seat-left"></div>
@@ -46,7 +46,7 @@
           <div class="discard-pile" id="discard-pile"></div>
           <div class="active-color-pill red" id="active-color-pill">Merah</div>
         </div>
-        <div class="last-log" id="last-log">Memulai permainan...</div>
+        <div class="log-bar"><div class="last-log" id="last-log">Memulai permainan...</div><button class="btn btn-ghost btn-sm" id="btn-open-log" title="Lihat riwayat aksi">📜 Log</button></div>
       </div>
 
       <div class="seat-right" id="seat-right"></div>
@@ -92,7 +92,7 @@
       <p id="go-sub" style="color:var(--muted);margin-bottom:14px;"></p>
       <div class="stat-row" id="go-stats"></div>
       <table class="clean-table" style="margin-bottom:18px;">
-        <thead><tr><th>Rank</th><th>Pemain</th><th>Role</th><th>Kartu</th></tr></thead>
+        <thead><tr><th>Rank</th><th>Pemain</th><th>Kartu</th></tr></thead>
         <tbody id="go-ranks"></tbody>
       </table>
       <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
@@ -103,6 +103,18 @@
   </div>
 
   
+
+  
+  <!-- Action Log Modal -->
+  <div class="modal-backdrop" id="log-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>📜 Riwayat Aksi</h3>
+        <button class="modal-close" id="log-close" onclick="document.getElementById('log-modal').classList.remove('open')">×</button>
+      </div>
+      <div class="log-list" id="log-list"></div>
+    </div>
+  </div>
 
   <div class="fx-overlay" id="fx-overlay"></div>
   <div class="action-callout" id="action-callout"><strong></strong><span></span></div>
