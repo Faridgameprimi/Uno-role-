@@ -209,7 +209,7 @@
       difficulty: settings.difficulty || "normal",
       startCards: Number(settings.startCards) || 7,
       mercyLimit: Number(settings.mercyLimit) || 24,
-      turnTimerMax: Number(settings.turnTimer) || 25,
+      turnTimerMax: Number(settings.turnTimer || settings.turnSeconds) || 25,
       skillTimerMax: Number(settings.skillTimer) || 15,
       botCount: Math.max(1, Math.min(3, Number(settings.botCount) || 3)),
       drawUntilPlayable: settings.drawUntilPlayable !== false,
@@ -287,7 +287,11 @@
 
     function initPlayers() {
       state.players = [];
-      const savedRole = isRoleMode ? getRole(settings.selectedRole || "hacker") : null;
+      const savedRole = isRoleMode
+        ? (settings.selectedRole === "random"
+            ? randomRole(UnoStorage.hasWonEver() ? [] : ["ghoust"])
+            : getRole(settings.selectedRole || "hacker"))
+        : null;
       const humanRoleId = isRoleMode
         ? (savedRole.requiresWin && !UnoStorage.hasWonEver() ? "hacker" : savedRole.id)
         : null;
@@ -688,7 +692,7 @@
         <div class="stat-box"><strong>${durationSec}s</strong><span>Durasi</span></div>
         <div class="stat-box"><strong>${state.roundNumber}</strong><span>Pusingan</span></div>
         <div class="stat-box"><strong>${human.hand.length}</strong><span>Sisa Kartu</span></div>
-        <div class="stat-box"><strong>${saved ? saved.stats.wins : 0}</strong><span>Total Menang</span></div>
+        <div class="stat-box"><strong>${UnoStorage.getCurrentUser()?.wins ?? saved?.wins ?? 0}</strong><span>Total Menang</span></div>
       `;
       el("go-ranks").innerHTML = rankRows;
       ov.classList.add("open");
@@ -1636,7 +1640,20 @@
       renderAll();
     };
 
-    return { start, state, showRoleInfo };
+    function startNewGame(roleId) {
+      stopTurnTimer();
+      stopSkillTimer();
+      clearTimeout(state.botTimeout);
+      state.pendingSkillResolver = null;
+      if (roleId) settings.selectedRole = roleId;
+      const modal = el("gameover-modal");
+      if (modal) modal.classList.remove("open");
+      const choiceModal = el("choice-modal");
+      if (choiceModal) choiceModal.classList.remove("open");
+      return start();
+    }
+
+    return { start, startNewGame, state, showRoleInfo };
   }
 
   window.UnoEngine = { createGame, showToast, showCallout };
