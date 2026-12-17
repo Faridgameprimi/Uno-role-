@@ -10,10 +10,23 @@ document.addEventListener('DOMContentLoaded', async () => {
   let activePlayers = [];
   let channel = null;
 
-  // Populate role selector
+  // Each player chooses a role before the host starts the match.
   const roleSel = qs('mp-role-select');
+  function roleOptions(selectedId, ownerCid = null) {
+    const profile = window.UnoBackend.getState().profile;
+    const unlocked = !!(profile.ghoust_unlocked || profile.wins > 0);
+    const used = new Set(activePlayers.filter(p => p.client_id !== ownerCid).map(p => p.role_id).filter(Boolean));
+    return window.UnoRoles.ROLES.map(r => {
+      const locked = r.requiresWin && !unlocked;
+      const taken = used.has(r.id);
+      const disabled = locked || taken;
+      const suffix = locked ? ' · Menang 1x' : (taken ? ' · Dipilih pemain lain' : '');
+      return `<option value="${r.id}" ${r.id === selectedId ? 'selected' : ''} ${disabled && r.id !== selectedId ? 'disabled' : ''}>${r.name} — ${r.short}${suffix}</option>`;
+    }).join('');
+  }
   if (roleSel && window.UnoRoles) {
-    const unlocked = window.UnoBackend.getState().profile.ghoust_unlocked;
+    const profile = window.UnoBackend.getState().profile;
+    const unlocked = !!(profile.ghoust_unlocked || profile.wins > 0);
     roleSel.innerHTML = window.UnoRoles.ROLES.map(r => {
       const lock = r.requiresWin && !unlocked ? ' (Menang 1x)' : '';
       return `<option value="${r.id}" ${r.requiresWin && !unlocked ? 'disabled' : ''}>${r.name} — ${r.short}${lock}</option>`;
@@ -79,14 +92,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       const div = document.createElement('div');
       if (p) {
         const tier = window.UnoRank.getTier(p.elo ?? 1000);
-        const rName = window.UnoRoles.getRole(p.role_id).name;
+        const rName = activeRoom.mode === 'uno_role' ? window.UnoRoles.getRole(p.role_id).name : 'Tanpa Role';
         div.className = 'seat-card filled' + (p.is_ready ? ' ready' : '');
+        const roleControl = activeRoom.mode !== 'uno_role'
+          ? `<small class="seat-role-name">${rName}</small>`
+          : (p.client_id === myCid
+            ? `<label class="seat-role-picker"><span>Role kamu</span><select data-seat-role>${roleOptions(p.role_id || 'hacker', myCid)}</select></label>`
+            : `<small class="seat-role-name">${window.UnoRank.escapeHtml(rName)}</small>`);
         div.innerHTML = `
-          <div class="avatar-badge lg">${window.UnoRank.renderAvatarInner(p.avatar, p.display_name)}</div>
-          <strong>${window.UnoRank.escapeHtml(p.display_name)}${p.is_host ? ' ★' : ''}</strong>
-          <small>LV ${p.level ?? 1} · <span style="color:${tier.color}">${tier.name} ${p.elo ?? 1000}</span></small>
-          <small>${rName}</small>
-          <span class="mini-tag ${p.is_ready ? 'shield' : 'lock'}">${p.is_ready ? 'SIAP' : 'BELUM'}</span>
+          <div class="seat-player-head">
+            <div class="avatar-badge lg">${window.UnoRank.renderAvatarInner(p.avatar, p.display_name)}</div>
+            <div class="seat-player-name"><strong>${window.UnoRank.escapeHtml(p.display_name)}${p.is_host ? ' ★' : ''}</strong>
+              <small>LV ${p.level ?? 1} · <span style="color:${tier.color}">${tier.name} ${p.elo ?? 1000}</span></small></div>
+          </div>
+          ${roleControl}
+          <span class="mini-tag ${p.is_ready ? 'shield' : 'lock'}">${p.is_ready ? 'SIAP' : 'BELUM SIAP'}</span>
         `;
       } else {
         div.className = 'seat-card';
@@ -94,12 +114,22 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
       grid.appendChild(div);
     }
+    const rolePicker = grid.querySelector('[data-seat-role]');
+    if (rolePicker) rolePicker.onchange = async () => {
+      const selectedRole = rolePicker.value;
+      rolePicker.disabled = true;
+      await window.UnoBackend.updateRoomPlayer(activeRoom.code, { role_id: selectedRole, is_ready: false });
+      if (channel && channel.notifyRoomChange) channel.notifyRoomChange();
+      const snap = await window.UnoBackend.getRoomSnapshot(activeRoom.code);
+      if (snap) { activeRoom = snap.room; activePlayers = snap.players; }
+      renderWaitingRoom();
+    };
 
     const startBtn = qs('btn-start-mp');
     const readyBtn = qs('btn-ready-mp');
     startBtn.style.display = isHost ? '' : 'none';
     const allReady = activePlayers.every(p => p.is_ready || p.is_host);
-    const enough = activeRoom.is_ranked ? activePlayers.length >= 2 : activePlayers.length >= 1;
+    const enough = activeRoom.is_ranked ? activePlayers.length >= 2 : (activeRoom.fill_bots ? activePlayers.length >= 1 : activePlayers.length >= 2);
     startBtn.disabled = !(allReady && enough);
     readyBtn.textContent = (me && me.is_ready) ? 'Batal Siap' : 'Saya Siap';
   }
@@ -109,6 +139,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       roomCode: activeRoom.code,
       mode: activeRoom.mode,
       isRanked: activeRoom.is_ranked,
+      isHost: activeRoom.host_client_id === window.UnoStorage.getClientId(),
+      hostClientId: activeRoom.host_client_id,
+      maxPlayers: activeRoom.max_players,
+      fillBots: !!activeRoom.fill_bots,
       players: Array.isArray(payload.players) ? payload.players : activePlayers,
       settings: activeRoom.settings || {}
     };
@@ -208,7 +242,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   qs('btn-start-mp').onclick = async () => {
     if (!activeRoom) return;
     await window.UnoBackend.updateRoomStatus(activeRoom.code, 'playing');
-    const payload = { type: 'start', players: activePlayers };
+    const snap = await window.UnoBackend.getRoomSnapshot(activeRoom.code);
+    if (snap) { activeRoom = snap.room; activePlayers = snap.players; }
+    const payload = { type: 'start', players: activePlayers, hostClientId: activeRoom.host_client_id };
     if (channel) channel.send(payload);
     launchMatch(payload);
   };

@@ -125,8 +125,8 @@
     }
   }
 
-  function getSeatRect(playerId) {
-    if (playerId === 0) {
+  function getSeatRect(playerId, localIndex = 0) {
+    if (playerId === localIndex) {
       const hand = el("player-hand");
       return hand ? hand.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight - 100, width: 80, height: 120 };
     }
@@ -202,6 +202,15 @@
     const settings = UnoStorage.getSettings();
     const user = UnoStorage.getCurrentUser();
     const isRoleMode = mode === "uno_role";
+    const mpHandoff = UnoStorage.getMpHandoff();
+    const requestedRoomCode = new URLSearchParams(location.search).get('room');
+    const isMultiplayer = !!(requestedRoomCode && mpHandoff && String(mpHandoff.roomCode || '').toUpperCase() === requestedRoomCode.toUpperCase());
+    const localClientId = UnoStorage.getClientId();
+    const mpRoster = isMultiplayer && Array.isArray(mpHandoff.players)
+      ? [...mpHandoff.players].sort((a, b) => (a.seat_index ?? 0) - (b.seat_index ?? 0)) : [];
+    const detectedLocalIndex = mpRoster.findIndex(p => p.client_id === localClientId);
+    const localPlayerIndex = detectedLocalIndex >= 0 ? detectedLocalIndex : 0;
+    const mpIsHost = !!(isMultiplayer && (mpHandoff.hostClientId || mpHandoff.host_client_id) === localClientId);
 
     const state = {
       mode,
@@ -213,6 +222,23 @@
       skillTimerMax: Number(settings.skillTimer) || 15,
       botCount: Math.max(1, Math.min(3, Number(settings.botCount) || 3)),
       drawUntilPlayable: settings.drawUntilPlayable !== false,
+      isMultiplayer,
+      multiplayerRole: isMultiplayer ? (mpIsHost ? 'host' : 'client') : 'solo',
+      localPlayerIndex,
+      roomCode: isMultiplayer ? requestedRoomCode.toUpperCase() : null,
+      mpHostClientId: isMultiplayer ? (mpHandoff.hostClientId || mpHandoff.host_client_id || null) : null,
+      mpHandoff: isMultiplayer ? mpHandoff : null,
+      mpSend: null,
+      mpRequestChoice: null,
+      mpResolveChoice: null,
+      mpLastSeq: 0,
+      mpPrivateHand: null,
+      mpGameOverShown: false,
+      mpResultRecorded: false,
+      mpActionCounter: 0,
+      mpPendingActionId: null,
+      mpPendingActionTimer: null,
+      promptPlayerIdx: null,
 
       players: [],
       drawPile: [],
@@ -287,6 +313,52 @@
 
     function initPlayers() {
       state.players = [];
+      if (state.isMultiplayer) {
+        const usedRoles = [];
+        mpRoster.forEach((rp, idx) => {
+          let roleId = isRoleMode ? (rp.role_id || 'hacker') : null;
+          const role = roleId ? getRole(roleId) : null;
+          // Ghoust is only offered by the lobby selector to profiles that unlocked it.
+          // room_players has no unlock column, so preserve a valid selected Ghoust role.
+          const ghoustUnlocked = !!(rp.ghoust_unlocked || (rp.wins || 0) > 0 || rp.ghoustUnlocked || roleId === 'ghoust');
+          if (role?.requiresWin && !ghoustUnlocked) roleId = 'hacker';
+          if (roleId && usedRoles.includes(roleId)) {
+            roleId = isRoleMode ? randomRole(usedRoles).id : null;
+          }
+          if (roleId) usedRoles.push(roleId);
+          state.players.push({
+            id: idx,
+            name: rp.display_name || 'Pemain',
+            avatar: rp.avatar || 'role:hacker',
+            isBot: false,
+            clientId: rp.client_id || null,
+            userId: rp.user_id || null,
+            seatIndex: rp.seat_index ?? idx,
+            roleId,
+            roleCooldown: 0,
+            shieldActive: false,
+            eliminated: false,
+            andikoCopied: false,
+            ghoustUnlocked,
+            hand: []
+          });
+        });
+        const maxPlayers = Math.max(state.players.length, Number(state.mpHandoff?.maxPlayers) || Number(settings.botCount) + 1);
+        const fillBots = !!(state.mpHandoff?.fillBots ?? state.mpHandoff?.settings?.fillBots);
+        while (fillBots && state.players.length < maxPlayers && state.players.length < 4) {
+          const idx = state.players.length;
+          const bp = BOT_PROFILES[(idx - mpRoster.length) % BOT_PROFILES.length] || { name: `Bot ${idx}`, avatar: '🤖' };
+          const bRole = isRoleMode ? randomRole(usedRoles).id : null;
+          if (bRole) usedRoles.push(bRole);
+          state.players.push({
+            id: idx, name: bp.name, avatar: bp.avatar, isBot: true, clientId: null, userId: null,
+            seatIndex: idx, roleId: bRole, roleCooldown: 0, shieldActive: false, eliminated: false,
+            andikoCopied: false, ghoustUnlocked: ['hard', 'super_hard', 'impossible'].includes(state.difficulty), hand: []
+          });
+        }
+        state.localPlayerIndex = Math.max(0, state.players.findIndex(p => p.clientId === localClientId));
+        return;
+      }
       const savedRole = isRoleMode ? (settings.selectedRole === "random" ? randomRole([]) : getRole(settings.selectedRole || "hacker")) : null;
       const humanRoleId = isRoleMode
         ? (savedRole.requiresWin && !UnoStorage.hasWonEver() ? "hacker" : savedRole.id)
@@ -356,11 +428,13 @@
       state.turnLeft = state.turnTimerMax;
       updateTurnTimerUI();
       state.turnInterval = setInterval(() => {
-        if (state.gameOver || state.turnIndex !== 0 || state.pendingSkillResolver) return;
+        const active = state.players[state.turnIndex];
+        if (state.gameOver || state.busy || state.pendingSkillResolver || (state.multiplayerRole === 'client') || (active && active.isBot)) return;
         state.turnLeft -= 1;
         updateTurnTimerUI();
         if (state.turnLeft <= 5 && state.turnLeft > 2) UnoAudio.play("tick");
         if (state.turnLeft <= 2 && state.turnLeft > 0) UnoAudio.play("urgent");
+        if (state.multiplayerRole === 'host') publishMultiplayerState();
         if (state.turnLeft <= 0) {
           stopTurnTimer();
           handleTurnTimeout();
@@ -395,8 +469,10 @@
     }
 
     async function handleTurnTimeout() {
-      if (state.busy || state.gameOver || state.turnIndex !== 0) return;
-      const me = state.players[0];
+      if (state.busy || state.gameOver) return;
+      const activeIndex = state.turnIndex;
+      const me = state.players[activeIndex];
+      if (!me || me.isBot) return;
       showToast("Waktu habis! Aksi otomatis dijalankan.", "danger");
       const legal = me.hand.filter(c =>
         canPlayCard(c, state.topCard, state.activeColor, state.pendingDraw, state.pendingMinValue, state.hackerFreeTurn)
@@ -404,10 +480,13 @@
       if (legal.length) {
         const chosen = legal[0];
         const autoColor = chosen.color === "wild" ? AI.pickMostFrequentColor(me.hand) : chosen.color;
-        if (String(chosen.value) === '7') { await playCard(0, chosen.uid, autoColor, true); return; }
-        await playCard(0, chosen.uid, autoColor, true);
+        const target = String(chosen.value) === '7' ? AI.pickTarget(me, state, state.difficulty, false)?.id : null;
+        await playCard(activeIndex, chosen.uid, autoColor, true, { targetId: target });
       } else {
-        await humanDrawAction(true);
+        state.busy = true;
+        await performDrawFor(activeIndex);
+        state.busy = false;
+        renderAll();
       }
     }
 
@@ -447,6 +526,10 @@
     }
 
     function promptColor(title = "Pilih Warna", includeWild = false, allowNull = false) {
+      const ownerIdx = state.promptPlayerIdx ?? state.localPlayerIndex;
+      if (state.multiplayerRole === 'host' && ownerIdx !== state.localPlayerIndex && state.mpRequestChoice) {
+        return state.mpRequestChoice(ownerIdx, { type: 'color', title, includeWild, allowNull });
+      }
       const opts = includeWild ? [...COLORS, "wild"] : [...COLORS];
       return openChoiceModal({
         title,
@@ -460,19 +543,23 @@
             b.onclick = () => { UnoAudio.play("click"); done(b.dataset.col); };
           });
         },
-        onTimeoutValue: allowNull ? null : AI.pickMostFrequentColor(state.players[0].hand)
+        onTimeoutValue: allowNull ? null : AI.pickMostFrequentColor((state.players[ownerIdx] || state.players[0]).hand)
       });
     }
 
     function promptTarget(title, desc, filterFn = null, allowNull = true) {
-      const list = state.players.filter(p => !p.eliminated && p.id !== 0 && (!filterFn || filterFn(p)));
+      const ownerIdx = state.promptPlayerIdx ?? state.localPlayerIndex;
+      const list = state.players.filter(p => !p.eliminated && p.id !== ownerIdx && (!filterFn || filterFn(p)));
+      if (state.multiplayerRole === 'host' && ownerIdx !== state.localPlayerIndex && state.mpRequestChoice) {
+        return state.mpRequestChoice(ownerIdx, { type: 'target', title, desc, allowNull, targets: list.map(p => ({ id: p.id, name: p.name, roleId: p.roleId, handCount: p.hand.length })) });
+      }
       if (!list.length) return Promise.resolve(null);
       return openChoiceModal({
         title, desc,
         bodyHTML: `<div class="target-list">${list.map(p => {
           const rTag = state.isRoleMode && p.roleId ? ` • ${getRole(p.roleId).name}` : "";
           return `<button class="target-btn" data-pid="${p.id}">
-            <span>${p.avatar} ${p.name}${rTag}</span>
+            <span>${window.UnoRank.escapeHtml(p.avatar)} ${window.UnoRank.escapeHtml(p.name)}${window.UnoRank.escapeHtml(rTag)}</span>
             <span style="color:var(--brass-bright)">${p.hand.length} Kartu</span>
           </button>`;
         }).join("")}</div>`,
@@ -487,6 +574,10 @@
     }
 
     function promptShieldReaction(attackDesc) {
+      const ownerIdx = state.promptPlayerIdx ?? state.localPlayerIndex;
+      if (state.multiplayerRole === 'host' && ownerIdx !== state.localPlayerIndex && state.mpRequestChoice) {
+        return state.mpRequestChoice(ownerIdx, { type: 'shield', title: '🛡️ Aktifkan Shield?', desc: `Kamu akan terkena ${attackDesc}. Pantulkan kembali ke penyerang?` });
+      }
       return openChoiceModal({
         title: "🛡️ Aktifkan Shield?",
         desc: `Kamu akan terkena ${attackDesc}. Pantulkan kembali ke penyerang?`,
@@ -505,6 +596,10 @@
     }
 
     function promptGhoustCard() {
+      const ownerIdx = state.promptPlayerIdx ?? state.localPlayerIndex;
+      if (state.multiplayerRole === 'host' && ownerIdx !== state.localPlayerIndex && state.mpRequestChoice) {
+        return state.mpRequestChoice(ownerIdx, { type: 'ghoust', title: '👻 Ghoust — Pilih Kartu Gimmick', options: GHOUST_OPTIONS });
+      }
       return openChoiceModal({
         title: "👻 Ghoust — Kontrol Kartu Gimmick!",
         desc: "Pilih kartu gimmick OP untuk menggantikan 1 kartu biasa di tanganmu:",
@@ -537,7 +632,7 @@
           p.hand = [];
           setLog(`💀 ${p.name} KNOCKOUT! Mencapai batas ${state.mercyLimit} kartu!`);
           showCallout(`💀 ${p.name} GUGUR!`, `Melewati batas ${state.mercyLimit} kartu`, 1800);
-          if (p.id === 0) {
+          if (p.id === state.localPlayerIndex && !state.isMultiplayer) {
             finishGame(state.players.find(x => !x.eliminated) || null, "Mercy Rule Knockout — kartumu mencapai limit!", true);
             return true;
           }
@@ -585,8 +680,8 @@
             victim.hand = tmp;
             UnoAudio.play("skill");
             flashFX("flash-rewind", true);
-            flyCard("assets/cards/back.png", getSeatRect(joker.id), getSeatRect(victim.id), 450);
-            flyCard("assets/cards/back.png", getSeatRect(victim.id), getSeatRect(joker.id), 450);
+            flyCard("assets/cards/back.png", getSeatRect(joker.id, state.localPlayerIndex), getSeatRect(victim.id, state.localPlayerIndex), 450);
+            flyCard("assets/cards/back.png", getSeatRect(victim.id, state.localPlayerIndex), getSeatRect(joker.id, state.localPlayerIndex), 450);
             setLog(`🃏 JOKER! ${joker.name} menukar tangan dengan ${victim.name} yang sisa 1 kartu!`);
             showCallout("🃏 JOKER SWAP!", `${joker.name} ⇄ ${victim.name}`, 1800);
             break;
@@ -613,8 +708,10 @@
       clearTimeout(state.botTimeout);
       UnoAudio.setFastMode(false);
 
-      const human = state.players[0];
-      const won = winner && winner.id === 0;
+      const human = state.players[state.localPlayerIndex] || state.players[0];
+      const won = winner && winner.id === state.localPlayerIndex;
+      state.winnerId = winner ? winner.id : null;
+      state.gameOverReason = reason;
       const durationSec = Math.max(1, Math.round((Date.now() - state.startedAt) / 1000));
 
       UnoAudio.play(won ? "win" : "lose");
@@ -628,7 +725,7 @@
         if (winner && b.id === winner.id) return 1;
         if (a.eliminated !== b.eliminated) return a.eliminated ? 1 : -1;
         return a.hand.length - b.hand.length;
-      }).findIndex(p => p.id === 0) + 1;
+      }).findIndex(p => p.id === state.localPlayerIndex) + 1;
       const oppElos = handoff && Array.isArray(handoff.players)
         ? handoff.players.filter(p => p.client_id !== UnoStorage.getClientId()).map(p => p.elo || 1000)
         : [];
@@ -643,7 +740,7 @@
           placement,
           playerCount: state.players.length,
           won,
-          knockedOut: humanKnockedOut,
+          knockedOut: humanKnockedOut || !!human.eliminated,
           cardsLeft: human.hand.length,
           durationSec,
           skillsUsed: state.skillsUsedByHuman,
@@ -670,12 +767,12 @@
         }).catch(() => {});
       }
 
-      const unlockedGhoustNow = won && state.players[0].ghoustUnlocked === false;
+      const unlockedGhoustNow = won && human.ghoustUnlocked === false;
       renderAll();
 
       const ov = el("gameover-modal");
       if (!ov) return;
-      el("go-title").textContent = won ? "🏆 KAMU MENANG!" : (humanKnockedOut ? "💀 MERCY KNOCKOUT!" : "😢 KAMU KALAH");
+      el("go-title").textContent = won ? "🏆 KAMU MENANG!" : (humanKnockedOut ? "💀 MERCY KNOCKOUT!" : (state.isMultiplayer ? "🏁 MATCH SELESAI" : "😢 KAMU KALAH"));
       el("go-title").style.color = won ? "var(--brass-bright)" : "#ff7e88";
       el("go-sub").textContent = reason + (unlockedGhoustNow ? " • Role GHOUST kini TERBUKA! 👻" : "");
 
@@ -721,7 +818,10 @@
             return true;
           }
         } else {
+          const prevPromptOwner = state.promptPlayerIdx;
+          state.promptPlayerIdx = victimIdx;
           const ans = await promptShieldReaction(attackDesc);
+          state.promptPlayerIdx = prevPromptOwner;
           if (ans) {
             victim.roleCooldown = 2;
             state.skillsUsedByHuman++;
@@ -762,7 +862,7 @@
 
       // Draw cards with animation
       const drawRect = el("draw-pile-btn")?.getBoundingClientRect();
-      const seatRect = getSeatRect(victim.id);
+      const seatRect = getSeatRect(victim.id, state.localPlayerIndex);
       const animMax = Math.min(count, 6);
       for (let i = 0; i < count; i++) {
         const card = drawFromDeck("gimmick");
@@ -806,7 +906,7 @@
 
       let pulled = 0;
       const drawRect = el("draw-pile-btn")?.getBoundingClientRect();
-      const seatRect = getSeatRect(victim.id);
+      const seatRect = getSeatRect(victim.id, state.localPlayerIndex);
       while (victim.hand.length < state.mercyLimit && pulled < 14) {
         const c = drawFromDeck("gimmick");
         victim.hand.push(c);
@@ -890,7 +990,7 @@
     }
 
     /* ---------------- PLAY CARD ---------------- */
-    async function playCard(playerIdx, cardUid, chosenColor = null, fromTimeout = false) {
+    async function playCard(playerIdx, cardUid, chosenColor = null, fromTimeout = false, autoParams = null) {
       if (state.busy || state.gameOver || playerIdx !== state.turnIndex) return;
       const p = state.players[playerIdx];
       const idx = p.hand.findIndex(c => c.uid === cardUid);
@@ -908,7 +1008,10 @@
         state.busy = true; // lock input while color choice is pending
         if (!p.isBot) {
           stopTurnTimer();
+          const prevPromptOwner = state.promptPlayerIdx;
+          state.promptPlayerIdx = playerIdx;
           const col = await promptColor(card.value === "wild_roulette" ? "🎡 Roulette — Pilih Warna" : "Pilih Warna Wild", false, false);
+          state.promptPlayerIdx = prevPromptOwner;
           chosenColor = col || "red";
         } else {
           chosenColor = AI.pickColor(p, state, state.difficulty);
@@ -921,7 +1024,7 @@
       // Remove from hand & animate to discard
       p.hand.splice(idx, 1);
       const discardRect = el("discard-pile")?.getBoundingClientRect();
-      await flyCard(card.img, getSeatRect(p.id), discardRect, 340);
+      await flyCard(card.img, getSeatRect(p.id, state.localPlayerIndex), discardRect, 340);
 
       state.discardPile.push(card);
       state.topCard = card;
@@ -1000,10 +1103,16 @@
           }
         } else if (card.value === "7") {
           // Swap hands with chosen player
-          let targetId = null;
-          if (!p.isBot) {
-            targetId = fromTimeout ? (AI.pickTarget(p, state, state.difficulty, false)?.id ?? null) : await promptTarget("7 • Swap Hands", "Pilih pemain untuk bertukar seluruh kartumu:", null, false);
-          } else {
+          let targetId = autoParams?.targetId ?? null;
+          if (targetId === null && !p.isBot) {
+            if (fromTimeout) targetId = AI.pickTarget(p, state, state.difficulty, false)?.id ?? null;
+            else {
+              const prevPromptOwner = state.promptPlayerIdx;
+              state.promptPlayerIdx = playerIdx;
+              targetId = await promptTarget("7 • Swap Hands", "Pilih pemain untuk bertukar seluruh kartumu:", null, false);
+              state.promptPlayerIdx = prevPromptOwner;
+            }
+          } else if (targetId === null) {
             const t = AI.pickTarget(p, state, state.difficulty, false);
             targetId = t ? t.id : null;
           }
@@ -1011,8 +1120,8 @@
             const tp = state.players.find(x => x.id === targetId && !x.eliminated);
             if (tp) {
               const tmp = p.hand; p.hand = tp.hand; tp.hand = tmp;
-              flyCard("assets/cards/back.png", getSeatRect(p.id), getSeatRect(tp.id), 380);
-              flyCard("assets/cards/back.png", getSeatRect(tp.id), getSeatRect(p.id), 380);
+              flyCard("assets/cards/back.png", getSeatRect(p.id, state.localPlayerIndex), getSeatRect(tp.id, state.localPlayerIndex), 380);
+              flyCard("assets/cards/back.png", getSeatRect(tp.id, state.localPlayerIndex), getSeatRect(p.id, state.localPlayerIndex), 380);
               UnoAudio.play("skill");
               setLog(`🔃 7 SWAP! ${p.name} bertukar tangan dengan ${tp.name}!`);
               showCallout("7 • SWAP HANDS!", `${p.name} ⇄ ${tp.name}`, 1550);
@@ -1031,6 +1140,7 @@
       if (checkGlobalConditions()) { state.busy = false; return; }
 
       state.busy = false;
+      renderAll();
       if (keepTurn) {
         if (p.isBot) scheduleBotTurn();
         else startTurnTimer();
@@ -1041,11 +1151,12 @@
 
     /* ---------------- DRAW ACTION ---------------- */
     async function humanDrawAction(fromTimeout = false) {
-      if (state.busy || state.gameOver || state.turnIndex !== 0) return;
+      if (state.busy || state.gameOver || state.turnIndex !== state.localPlayerIndex) return;
       state.busy = true;
       stopTurnTimer();
-      await performDrawFor(0);
+      await performDrawFor(state.localPlayerIndex);
       state.busy = false;
+      renderAll();
     }
 
     async function performDrawFor(playerIdx) {
@@ -1062,7 +1173,7 @@
 
       // Normal draw (No Mercy: draw until playable, cap at 8 per click so UI stays crisp!)
       const drawRect = el("draw-pile-btn")?.getBoundingClientRect();
-      const seatRect = getSeatRect(p.id);
+      const seatRect = getSeatRect(p.id, state.localPlayerIndex);
       let drawn = 0;
       const maxPull = state.drawUntilPlayable ? 8 : 1;
       let foundPlayable = false;
@@ -1112,6 +1223,8 @@
       }
 
       const isHuman = !p.isBot;
+      const previousPromptOwner = state.promptPlayerIdx;
+      state.promptPlayerIdx = playerIdx;
       if (isHuman) stopTurnTimer();
       state.busy = true;
       let consumed = false;
@@ -1347,13 +1460,15 @@
         if (isHuman) state.skillsUsedByHuman++;
       }
 
+      state.promptPlayerIdx = previousPromptOwner;
       renderAll();
       if (checkGlobalConditions()) { state.busy = false; return; }
       state.busy = false;
+      renderAll();
 
       if (endTurnNow) {
         advanceTurn(0);
-      } else if (isHuman) {
+      } else if (isHuman && (state.multiplayerRole === 'host' || playerIdx === state.localPlayerIndex)) {
         startTurnTimer();
       }
     }
@@ -1428,7 +1543,7 @@
       }
 
       const drawBtn = el("draw-pile-btn");
-      if (drawBtn) drawBtn.disabled = state.busy || state.gameOver || state.turnIndex !== 0;
+      if (drawBtn) drawBtn.disabled = state.busy || state.gameOver || state.turnIndex !== state.localPlayerIndex || state.multiplayerRole === 'client' && !state.players.length;
 
       // Render Bot Seats (top / left / right layout depending on botCount)
       const seatTop = el("seat-top");
@@ -1438,10 +1553,10 @@
       if (seatLeft) seatLeft.innerHTML = "";
       if (seatRight) seatRight.innerHTML = "";
 
-      const bots = state.players.slice(1);
-      const seatMap = bots.length === 1 ? [seatTop] : bots.length === 2 ? [seatLeft, seatRight] : [seatLeft, seatTop, seatRight];
+      const others = state.players.filter(p => p.id !== state.localPlayerIndex);
+      const seatMap = others.length === 1 ? [seatTop] : others.length === 2 ? [seatLeft, seatRight] : [seatLeft, seatTop, seatRight];
 
-      bots.forEach((b, i) => {
+      others.forEach((b, i) => {
         const slot = seatMap[i];
         if (!slot) return;
         const isTurn = state.turnIndex === b.id && !state.gameOver;
@@ -1486,12 +1601,12 @@
       });
 
       // Player Role Dock
-      const me = state.players[0];
+      const me = state.players[state.localPlayerIndex] || state.players[0];
       const dock = el("role-dock");
       if (dock && state.isRoleMode && me.roleId) {
         const role = getRole(me.roleId);
         const lockedGhoust = role.id === "ghoust" && !me.ghoustUnlocked;
-        const canUse = !state.busy && !state.gameOver && state.turnIndex === 0 && role.type !== "passive" && me.roleCooldown === 0 && !lockedGhoust;
+        const canUse = !state.busy && !state.gameOver && state.turnIndex === state.localPlayerIndex && role.type !== "passive" && me.roleCooldown === 0 && !lockedGhoust;
         let subText = role.type === "passive"
           ? (role.id === "phamtom" ? `Target 10 (${me.hand.length}/10)` : "Auto-Swap UNO 1")
           : (lockedGhoust ? "Menang 1x dulu!" : (me.roleCooldown > 0 ? `Cooldown: ${me.roleCooldown}p` : (state.hackerFreeTurn ? "AKTIF: Bebas!" : (me.shieldActive ? "SHIELD Siap!" : "Siap dipakai!"))));
@@ -1505,7 +1620,7 @@
           ${role.type !== "passive" ? `<button class="btn btn-sm ${canUse ? "btn-gold" : "btn-outline"}" id="btn-use-skill" ${canUse ? "" : "disabled"}>Skill</button>` : ""}
         `;
         const btnSk = el("btn-use-skill");
-        if (btnSk) btnSk.onclick = () => activateSkill(0);
+        if (btnSk) btnSk.onclick = () => requestSkill();
         const rImg = el("role-info-img");
         if (rImg) rImg.onclick = () => showRoleInfo(role);
       }
@@ -1521,8 +1636,8 @@
       const turnLbl = el("turn-indicator");
       if (turnLbl) {
         const cur = state.players[state.turnIndex];
-        turnLbl.textContent = state.turnIndex === 0 ? "GILIRANMU!" : `Giliran ${cur?.name || ""}`;
-        turnLbl.style.color = state.turnIndex === 0 ? "var(--brass-bright)" : "var(--muted)";
+        turnLbl.textContent = state.turnIndex === state.localPlayerIndex ? "GILIRANMU!" : `Giliran ${cur?.name || ""}`;
+        turnLbl.style.color = state.turnIndex === state.localPlayerIndex ? "var(--brass-bright)" : "var(--muted)";
       }
 
       // Player Hand Fan
@@ -1533,27 +1648,28 @@
         handEl.style.setProperty("--overlap", overlap + "px");
         handEl.innerHTML = "";
         me.hand.forEach((c, i) => {
-          const playable = state.turnIndex === 0 && !state.busy && !state.gameOver &&
+          const playable = state.turnIndex === state.localPlayerIndex && !state.busy && !state.gameOver &&
             canPlayCard(c, state.topCard, state.activeColor, state.pendingDraw, state.pendingMinValue, state.hackerFreeTurn);
           const wrap = document.createElement("div");
           const tilt = n <= 10 ? (i - (n - 1) / 2) * 2.2 : (i - (n - 1) / 2) * 0.9;
-          wrap.className = "uno-card " + (state.hackerFreeTurn && state.turnIndex === 0 ? "hacker-mode" : (playable ? "playable" : "dimmed"));
+          wrap.className = "uno-card " + (state.hackerFreeTurn && state.turnIndex === state.localPlayerIndex ? "hacker-mode" : (playable ? "playable" : "dimmed"));
           wrap.style.transform = `rotate(${tilt}deg)`;
           wrap.style.zIndex = i + 1;
           wrap.title = cardLabel(c) + (c.origin === "gimmick" ? " (Dari gimmick musuh)" : "");
           wrap.innerHTML = `<img src="${c.img}" alt="${cardLabel(c)}">${c.origin === "gimmick" ? '<span class="origin-badge">G</span>' : ""}`;
           wrap.onclick = () => {
-            if (state.turnIndex !== 0 || state.busy || state.gameOver) return;
+            if (state.turnIndex !== state.localPlayerIndex || state.busy || state.gameOver) return;
             if (!playable) {
               UnoAudio.play("error");
               showToast(state.pendingDraw > 0 ? `Harus tumpuk +${state.pendingMinValue}+ atau tarik +${state.pendingDraw}!` : "Kartu tidak cocok warna/angka!", "danger");
               return;
             }
-            playCard(0, c.uid);
+            requestPlayCard(c.uid);
           };
           handEl.appendChild(wrap);
         });
       }
+      if (state.multiplayerRole === 'host' && (!state.busy || state.gameOver)) publishMultiplayerState();
     }
 
     function showRoleInfo(role) {
@@ -1566,21 +1682,259 @@
       m.classList.add("open");
     }
 
+    function sendMultiplayerAction(action) {
+      if (state.multiplayerRole === 'client' && typeof state.mpSend === 'function') {
+        if (state.busy || state.gameOver) return false;
+        const actionId = `${state.roomCode}_${Date.now().toString(36)}_${++state.mpActionCounter}`;
+        state.mpPendingActionId = actionId;
+        state.mpSend({ type: 'mp_action', actionId, action: Object.assign({ playerIndex: state.localPlayerIndex }, action) });
+        state.busy = true;
+        clearTimeout(state.mpPendingActionTimer);
+        state.mpPendingActionTimer = setTimeout(() => {
+          if (state.mpPendingActionId !== actionId) return;
+          state.mpPendingActionId = null;
+          state.busy = false;
+          renderAll();
+          showToast('Sambungan host lambat. Aksi boleh dicuba semula.', 'danger');
+        }, 22000);
+        renderAll();
+        return true;
+      }
+      return false;
+    }
+
+    function acknowledgeMultiplayerAction(actionId, accepted) {
+      if (state.multiplayerRole !== 'client' || !state.mpPendingActionId || actionId !== state.mpPendingActionId) return;
+      clearTimeout(state.mpPendingActionTimer);
+      state.mpPendingActionTimer = null;
+      state.mpPendingActionId = null;
+      state.busy = false;
+      renderAll();
+      if (accepted === false) showToast('Aksi tidak diterima oleh host. Cuba semula pada giliranmu.', 'danger');
+    }
+
+    async function requestPlayCard(cardUid) {
+      if (state.multiplayerRole !== 'client') return playCard(state.localPlayerIndex, cardUid);
+      if (state.busy || state.gameOver || state.turnIndex !== state.localPlayerIndex) return;
+      const me = state.players[state.localPlayerIndex];
+      const card = me?.hand.find(c => c.uid === cardUid);
+      if (!card || !canPlayCard(card, state.topCard, state.activeColor, state.pendingDraw, state.pendingMinValue, state.hackerFreeTurn)) return;
+      let chosenColor = null, targetId = null;
+      const prevPromptOwner = state.promptPlayerIdx;
+      state.promptPlayerIdx = state.localPlayerIndex;
+      if (card.color === 'wild' && !state.hackerFreeTurn) chosenColor = await promptColor(card.value === 'wild_roulette' ? '🎡 Roulette — Pilih Warna' : 'Pilih Warna Wild', false, false);
+      if (String(card.value) === '7') targetId = await promptTarget('7 • Swap Hands', 'Pilih pemain untuk bertukar seluruh kartumu:', null, false);
+      state.promptPlayerIdx = prevPromptOwner;
+      if (chosenColor === null && card.color === 'wild' && !state.hackerFreeTurn) return;
+      sendMultiplayerAction({ action: 'play', cardUid, chosenColor, targetId });
+    }
+
+    async function requestSkill() {
+      const idx = state.localPlayerIndex;
+      if (state.multiplayerRole !== 'client') return activateSkill(idx);
+      if (state.busy || state.gameOver || state.turnIndex !== idx) return;
+      const me = state.players[idx];
+      if (!me?.roleId) return;
+      const role = getRole(me.roleId);
+      const params = {};
+      const prevPromptOwner = state.promptPlayerIdx;
+      state.promptPlayerIdx = idx;
+      if (role.id === 'nezam') params.color = await promptColor('🔥 Nezam — Bakar 1 Warna', false, true);
+      else if (role.id === 'ghoust') params.ghoustOpt = await promptGhoustCard();
+      else if (role.id === 'andiko') params.targetId = await promptTarget('🪞 Andiko — Copy Role', 'Pilih pemain yang ingin disalin role-nya:', p => !!p.roleId && p.roleId !== 'andiko', false);
+      else if (['whitejack','blackjack','purplejack'].includes(role.id)) {
+        params.targetId = await promptTarget(`${role.name} — Pilih Target`, 'Pilih pemain yang akan ditebak kartunya:', null, false);
+        const target = state.players.find(p => p.id === params.targetId);
+        if (target) params.color = await promptColor(`${role.name} — Teka Warna di Tangan ${target.name}`, true, true);
+      } else if (role.id === 'bounty') params.targetId = await promptTarget('🎯 Bounty — Lock Player', 'Semua gimmick tambah akan dialihkan ke target ini:', null, false);
+      else if (role.id === 'spammer') params.color = await promptColor('⚡ Spammer — Pilih Warna', false, true);
+      state.promptPlayerIdx = prevPromptOwner;
+      if (['nezam','ghoust','andiko','whitejack','blackjack','purplejack','bounty'].includes(role.id) && Object.values(params).some(v => v === null || v === undefined)) return;
+      sendMultiplayerAction({ action: 'skill', params });
+    }
+
+    function requestDraw() {
+      if (state.multiplayerRole === 'client') return sendMultiplayerAction({ action: 'draw' });
+      return humanDrawAction(false);
+    }
+
+    function makePublicSnapshot() {
+      return {
+        players: state.players.map(p => ({ id: p.id, name: p.name, avatar: p.avatar, isBot: !!p.isBot, clientId: p.clientId || null,
+          roleId: p.roleId, roleCooldown: p.roleCooldown, shieldActive: p.shieldActive, eliminated: p.eliminated,
+          andikoCopied: p.andikoCopied, ghoustUnlocked: p.ghoustUnlocked, handCount: p.hand.length })),
+        drawCount: state.drawPile.length, discardPile: state.discardPile.map(c => ({ ...c })), topCard: state.topCard ? { ...state.topCard } : null,
+        activeColor: state.activeColor, direction: state.direction, turnIndex: state.turnIndex, roundNumber: state.roundNumber,
+        turnStepsInRound: state.turnStepsInRound, pendingDraw: state.pendingDraw, pendingMinValue: state.pendingMinValue,
+        lastAttackerIdx: state.lastAttackerIdx, bountyTargetId: state.bountyTargetId, bountyOwnerId: state.bountyOwnerId,
+        hackerFreeTurn: state.hackerFreeTurn, busy: state.busy, gameOver: state.gameOver, winnerId: state.winnerId ?? null,
+        gameOverReason: state.gameOverReason || '', turnLeft: state.turnLeft, lastLog: state.lastLog,
+        mercyLimit: state.mercyLimit, startCards: state.startCards, startedAt: state.startedAt, skillsUsedByHuman: state.skillsUsedByHuman
+      };
+    }
+
+    function publishMultiplayerState() {
+      if (state.multiplayerRole !== 'host' || typeof state.mpSend !== 'function' || !state.players.length) return;
+      state.mpLastSeq += 1;
+      const seq = state.mpLastSeq;
+      state.mpSend({ type: 'mp_state', seq, snapshot: makePublicSnapshot() });
+      state.players.forEach(p => {
+        if (!p.clientId) return;
+        state.mpSend({ type: 'mp_private', seq, to: p.clientId, hand: p.hand.map(c => ({ ...c })) });
+      });
+    }
+
+    function applyMultiplayerSnapshot(snapshot, seq) {
+      if (state.multiplayerRole !== 'client' || !snapshot || (seq && seq < state.mpLastSeq)) return;
+      if (seq) state.mpLastSeq = seq;
+      state.players = (snapshot.players || []).map(p => {
+        const existing = state.players[p.id];
+        const hand = p.id === state.localPlayerIndex && existing?.hand?.length === p.handCount
+          ? existing.hand : Array.from({ length: p.handCount || 0 }, (_, i) => ({ uid: `hidden_${p.id}_${i}`, color: 'wild', value: 'hidden', img: 'assets/cards/back.png', origin: 'deck' }));
+        return Object.assign({}, p, { id: p.id, hand, isBot: !!p.isBot });
+      });
+      state.drawPile = Array.from({ length: snapshot.drawCount || 0 }, () => ({}));
+      state.discardPile = (snapshot.discardPile || []).map(c => ({ ...c }));
+      state.topCard = snapshot.topCard ? { ...snapshot.topCard } : null;
+      ['activeColor','direction','turnIndex','roundNumber','turnStepsInRound','pendingDraw','pendingMinValue','lastAttackerIdx',
+       'bountyTargetId','bountyOwnerId','hackerFreeTurn','busy','gameOver','winnerId','gameOverReason','turnLeft','lastLog','mercyLimit','startCards','startedAt','skillsUsedByHuman']
+        .forEach(k => { if (snapshot[k] !== undefined) state[k] = snapshot[k]; });
+      const log = el('last-log'); if (log) log.textContent = state.lastLog || '';
+      renderAll();
+      updateTurnTimerUI();
+      if (state.gameOver) showMultiplayerGameOver();
+      else {
+        state.mpGameOverShown = false;
+        state.mpResultRecorded = false;
+        const gameOverModal = el('gameover-modal');
+        if (gameOverModal) gameOverModal.classList.remove('open');
+      }
+    }
+
+    function applyPrivateHand(seq, hand) {
+      if (state.multiplayerRole !== 'client' || (seq && seq < state.mpLastSeq) || !Array.isArray(hand)) return;
+      if (seq) state.mpLastSeq = seq;
+      const me = state.players[state.localPlayerIndex];
+      if (!me) return;
+      me.hand = hand.map(c => ({ ...c }));
+      renderAll();
+    }
+
+    function showMultiplayerGameOver() {
+      if (state.mpGameOverShown || !state.gameOver) return;
+      state.mpGameOverShown = true;
+      const winner = state.players.find(p => p.id === state.winnerId);
+      const me = state.players[state.localPlayerIndex];
+      const won = !!winner && winner.id === state.localPlayerIndex;
+      const ov = el('gameover-modal');
+      if (!ov) return;
+      el('go-title').textContent = won ? '🏆 KAMU MENANG!' : '🏁 MATCH SELESAI';
+      el('go-title').style.color = won ? 'var(--brass-bright)' : '#ff7e88';
+      el('go-sub').textContent = state.gameOverReason || 'Permainan selesai.';
+      const ranked = [...state.players].sort((a,b) => (a.id === state.winnerId ? -1 : b.id === state.winnerId ? 1 : a.eliminated !== b.eliminated ? (a.eliminated ? 1 : -1) : a.hand.length - b.hand.length));
+      el('go-ranks').innerHTML = `<table><tbody>${ranked.map((p,i)=>`<tr><td>#${i+1}</td><td>${window.UnoRank.renderAvatarInner(p.avatar,p.name)} ${window.UnoRank.escapeHtml(p.name)}</td><td>${state.isRoleMode && p.roleId ? getRole(p.roleId).name : '-'}</td><td>${p.eliminated ? '<span class="badge-lose">KO</span>' : p.hand.length+' kartu'}</td></tr>`).join('')}</tbody></table>`;
+      el('go-stats').innerHTML = `<div class="stat-box stat-row"><strong>${me?.hand.length || 0}</strong><span>Sisa Kartu</span></div>`;
+      if (!state.mpResultRecorded && window.UnoBackend?.recordMatchResult && me) {
+        state.mpResultRecorded = true;
+        const handoff = state.mpHandoff || {};
+        const placement = ranked.findIndex(p => p.id === state.localPlayerIndex) + 1;
+        const won = state.winnerId === state.localPlayerIndex;
+        const durationSec = Math.max(1, Math.round((Date.now() - (state.startedAt || Date.now())) / 1000));
+        const oppElos = (handoff.players || []).filter(p => p.client_id !== localClientId).map(p => p.elo || 1000);
+        window.UnoBackend.recordMatchResult({
+          mode: state.mode, matchType: handoff.isRanked ? 'pvp_ranked' : 'pvp_casual',
+          difficulty: state.difficulty, roleId: me.roleId, roomCode: state.roomCode,
+          placement, playerCount: state.players.length, won, knockedOut: !!me.eliminated,
+          cardsLeft: me.hand.length, durationSec, skillsUsed: state.skillsUsedByHuman,
+          opponentElos: oppElos, reason: state.gameOverReason || 'Match selesai.'
+        }).then(res => {
+          const statsBox = el('go-stats');
+          if (!statsBox || !res?.profile) return;
+          const profile = res.profile;
+          const elo = handoff.isRanked ? profile.elo : profile.solo_elo;
+          const sign = (res.elo_delta || 0) >= 0 ? '+' : '';
+          const tier = window.UnoRank.getTier(elo);
+          const bar = document.createElement('div');
+          bar.className = 'elo-result-bar';
+          bar.style.cssText = 'margin-top:10px;padding:10px 12px;border-radius:9px;background:rgba(223,168,75,.12);border:1px solid rgba(223,168,75,.34);font-family:var(--font-mono);font-size:12px;text-align:center;';
+          bar.innerHTML = `<strong style="color:${tier.color}">${tier.name}</strong> · ${handoff.isRanked ? 'PvP Elo' : 'Casual'} ${elo} (${handoff.isRanked ? sign + (res.elo_delta || 0) : '±0'}) · <span style="color:var(--brass-bright)">+${res.xp_gained || 0} XP</span>`;
+          statsBox.after(bar);
+        }).catch(() => {});
+      }
+      ov.classList.add('open');
+    }
+
+    async function handleMultiplayerAction(payload, senderClientId) {
+      if (state.multiplayerRole !== 'host' || !payload) return false;
+      const idx = state.players.findIndex(p => p.clientId === senderClientId);
+      if (idx < 0 || idx === state.localPlayerIndex) return false;
+      if (payload.action === 'restart' && state.gameOver) { startNewGame(); return true; }
+      if (state.gameOver || idx !== state.turnIndex || payload.playerIndex !== idx) return false;
+      const p = state.players[idx];
+      if (!p || p.isBot || p.eliminated || state.busy) return false;
+      if (payload.action === 'play') {
+        const card = p.hand.find(c => c.uid === payload.cardUid);
+        if (!card || !canPlayCard(card, state.topCard, state.activeColor, state.pendingDraw, state.pendingMinValue, state.hackerFreeTurn)) return false;
+        if (String(card.value) === '7' && payload.targetId !== null && payload.targetId !== undefined) {
+          const target = state.players.find(player => player.id === Number(payload.targetId) && !player.eliminated && player.id !== idx);
+          if (!target) return false;
+        }
+        if (card.color === 'wild' && payload.chosenColor && !COLORS.includes(payload.chosenColor)) return false;
+        await playCard(idx, payload.cardUid, payload.chosenColor || null, false, { targetId: payload.targetId });
+        return true;
+      }
+      if (payload.action === 'draw') {
+        state.busy = true; stopTurnTimer(); await performDrawFor(idx); state.busy = false; renderAll(); return true;
+      }
+      if (payload.action === 'skill') {
+        if (!state.isRoleMode || !p.roleId) return false;
+        const role = getRole(p.roleId);
+        const params = payload.params || {};
+        if (role.type === 'passive' || p.roleCooldown > 0 || (role.id === 'ghoust' && !p.ghoustUnlocked)) return false;
+        const targetRoles = ['andiko', 'whitejack', 'blackjack', 'purplejack', 'bounty'];
+        if (targetRoles.includes(role.id)) {
+          const target = state.players.find(player => player.id === Number(params.targetId) && !player.eliminated && player.id !== idx);
+          if (!target) return false;
+          if (role.id === 'andiko' && (!target.roleId || target.roleId === 'andiko')) return false;
+          if (['whitejack','blackjack','purplejack'].includes(role.id) && !(COLORS.includes(params.color) || params.color === 'wild')) return false;
+        }
+        if (role.id === 'nezam' && !COLORS.includes(params.color)) return false;
+        if (role.id === 'ghoust') {
+          const option = GHOUST_OPTIONS.find(choice => choice.value === params.ghoustOpt?.value);
+          if (!option) return false;
+          params.ghoustOpt = option;
+        }
+        await activateSkill(idx, params);
+        return true;
+      }
+      return false;
+    }
+
+    function resolveMultiplayerChoice(requestId, value) {
+      if (typeof state.mpResolveChoice === 'function') state.mpResolveChoice(requestId, value);
+    }
+
+    function waitForMultiplayer() {
+      state.busy = true; state.players = mpRoster.map((p,i) => ({ id:i, name:p.display_name || 'Pemain', avatar:p.avatar || 'role:hacker',
+        clientId:p.client_id || null, isBot:false, roleId:isRoleMode ? (p.role_id || 'hacker') : null, roleCooldown:0, shieldActive:false,
+        eliminated:false, andikoCopied:false, ghoustUnlocked:!!(p.ghoust_unlocked || p.role_id === 'ghoust'), hand:[] }));
+      state.localPlayerIndex = Math.max(0, state.players.findIndex(p => p.clientId === localClientId));
+      setLog('Menyambungkan meja permainan dan menunggu state daripada host...');
+      renderAll();
+    }
+
     /* ---------------- START MATCH ---------------- */
     async function start() {
+      state.mpGameOverShown = false;
+      state.mpResultRecorded = false;
+      state.mpPendingActionId = null;
+      clearTimeout(state.mpPendingActionTimer);
       const requestedRoom = new URLSearchParams(location.search).get('room');
-      if (requestedRoom) {
-        // Fail closed: never present an unsynchronised local bot match as online PvP.
-        const handoff = UnoStorage.getMpHandoff();
-        if (!handoff || String(handoff.roomCode || '').toUpperCase() !== requestedRoom.toUpperCase()) {
-          showToast('Data sesi multiplayer tidak valid. Kembali ke lobby dan gabung semula.', 'danger');
-        } else {
-          showToast('Room dikenal pasti, tetapi sinkronisasi host belum aktif. Match lokal tidak akan dimulakan.', 'danger');
-        }
-        setLog('Multiplayer belum disinkronkan — match lokal dinonaktifkan untuk mencegah hasil PvP palsu.');
-        renderAll();
-        return;
+      if (requestedRoom && !state.isMultiplayer) {
+        showToast('Data sesi multiplayer tidak valid. Kembali ke lobby dan gabung semula.', 'danger');
+        setLog('Data room tidak valid. Sila kembali ke lobby.'); renderAll(); return;
       }
+      if (state.multiplayerRole === 'client') { waitForMultiplayer(); return; }
       state.busy = true;
       state.gameOver = false;
       state.startedAt = Date.now();
@@ -1621,7 +1975,7 @@
           p.hand.push(c);
           if (r < visualRounds) {
             UnoAudio.play("deal");
-            flyCard("assets/cards/back.png", drawRect, getSeatRect(p.id), 220);
+            flyCard("assets/cards/back.png", drawRect, getSeatRect(p.id, state.localPlayerIndex), 220);
           }
         }
         if (r < visualRounds) {
@@ -1632,7 +1986,7 @@
 
       // Snap initial rewind snapshot for everyone
       state.players.forEach(p => { state.snapshots[p.id] = cloneStateForRewind(state); });
-      state.turnIndex = 0;
+      state.turnIndex = state.localPlayerIndex;
       setLog(`Permainan dimulai! Kartu meja: ${cardLabel(state.topCard)}.`);
       state.busy = false;
       renderAll();
@@ -1641,7 +1995,11 @@
     }
 
     function startNewGame(roleId) {
-      if (roleId) {
+      if (state.multiplayerRole === 'client') {
+        if (state.mpSend) state.mpSend({ type: 'mp_action', action: { action: 'restart', playerIndex: state.localPlayerIndex } });
+        return;
+      }
+      if (roleId && state.multiplayerRole !== 'host') {
         settings.selectedRole = roleId;
         UnoStorage.saveSettings({ selectedRole: roleId });
       }
@@ -1659,11 +2017,11 @@
 
     // Bind static controls
     const drawBtn = el("draw-pile-btn");
-    if (drawBtn) drawBtn.onclick = () => humanDrawAction(false);
+    if (drawBtn) drawBtn.onclick = () => requestDraw();
 
     const sortBtn = el("btn-sort-hand");
     if (sortBtn) sortBtn.onclick = () => {
-      UnoDeck.sortHand(state.players[0].hand);
+      UnoDeck.sortHand((state.players[state.localPlayerIndex] || state.players[0]).hand);
       UnoAudio.sfx("sort");
       const hEl = el("player-hand");
       if (hEl) {
@@ -1676,7 +2034,16 @@
       renderAll();
     };
 
-    return { start, startNewGame, state, showRoleInfo, localPlayerIndex: 0 };
+    return {
+      start, startNewGame, state, showRoleInfo, renderAll,
+      localPlayerIndex,
+      setMultiplayerTransport(send, requestChoice, resolveChoice) {
+        state.mpSend = send; state.mpRequestChoice = requestChoice; state.mpResolveChoice = resolveChoice;
+      },
+      applyMultiplayerSnapshot, applyPrivateHand, handleMultiplayerAction, resolveMultiplayerChoice, acknowledgeMultiplayerAction,
+      waitForMultiplayer, requestPlayCard, requestSkill, requestDraw,
+      publishMultiplayerState
+    };
   }
 
   window.UnoEngine = { createGame, showToast, showCallout };

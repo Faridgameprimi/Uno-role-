@@ -2,6 +2,7 @@
 document.addEventListener('DOMContentLoaded', async () => {
   if (window.UnoBackend) await window.UnoBackend.init();
   const game = UnoEngine.createGame('uno_role');
+  const mpSession = window.UnoMultiplayerGame ? window.UnoMultiplayerGame.attach(game) : null;
 
   const sfxBtn = document.getElementById('btn-toggle-sfx');
   const musBtn = document.getElementById('btn-toggle-music');
@@ -26,7 +27,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const switchBtn = document.getElementById('btn-pick-role-ingame');
   const switchModal = document.getElementById('role-switch-modal');
   const switchGrid = document.getElementById('role-switch-grid');
-  if (switchBtn && switchModal && switchGrid) {
+  if (mpSession && switchBtn) switchBtn.style.display = 'none';
+  if (switchBtn && switchModal && switchGrid && !mpSession) {
     switchBtn.onclick = () => {
       switchGrid.innerHTML = '';
       const hasWon = UnoStorage.hasWonEver();
@@ -86,5 +88,5 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   document.addEventListener('pointerdown', () => UnoAudio.unlock(), { once: true });
-  game.startNewGame();
+  if (!mpSession) game.startNewGame();
 });

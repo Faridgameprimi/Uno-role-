@@ -2,6 +2,7 @@
 document.addEventListener('DOMContentLoaded', async () => {
   if (window.UnoBackend) await window.UnoBackend.init();
   const game = UnoEngine.createGame('no_mercy');
+  const mpSession = window.UnoMultiplayerGame ? window.UnoMultiplayerGame.attach(game) : null;
 
   const sfxBtn = document.getElementById('btn-toggle-sfx');
   const musBtn = document.getElementById('btn-toggle-music');
@@ -19,31 +20,31 @@ document.addEventListener('DOMContentLoaded', async () => {
     UnoAudio.unlock();
     UnoAudio.toggleBgm();
     syncAudioButtons();
+  };
+  syncAudioButtons();
 
+  // Room chat shares the same multiplexed channel as the live game state.
   const handoff = UnoStorage.getMpHandoff();
   const chatBtn = document.getElementById('btn-mp-chat');
   const chatDrawer = document.getElementById('mp-chat-drawer');
   if (handoff?.roomCode && chatBtn && chatDrawer) {
     chatBtn.style.display = '';
-    const ch = UnoBackend.openRoomChannel(handoff.roomCode, { onEvent(ev) {
+    const renderChat = ev => {
       if (!ev || ev.type !== 'chat') return;
       const log = document.getElementById('ig-chat-log'); if (!log) return;
       const d = document.createElement('div'); d.className = 'chat-line';
       d.innerHTML = `<strong>${UnoRank.escapeHtml(ev.sender)}:</strong> ${UnoRank.escapeHtml(ev.text)}`;
       log.appendChild(d); log.scrollTop = log.scrollHeight; UnoAudio.sfx('chat');
-    }});
+    };
+    const ch = UnoBackend.openRoomChannel(handoff.roomCode, { onEvent: renderChat });
     chatBtn.onclick = () => chatDrawer.classList.toggle('open');
     const cf = document.getElementById('ig-chat-form');
     if (cf) cf.onsubmit = e => {
       e.preventDefault(); const inp = document.getElementById('ig-chat-input'); const txt = inp.value.trim(); if (!txt) return;
       const sender = UnoBackend.getState().profile.display_name || 'Pemain';
-      ch.send({ type: 'chat', sender, text: txt });
-      const log = document.getElementById('ig-chat-log'); if (log) { const d = document.createElement('div'); d.className = 'chat-line'; d.innerHTML = `<strong>${UnoRank.escapeHtml(sender)}:</strong> ${UnoRank.escapeHtml(txt)}`; log.appendChild(d); log.scrollTop = log.scrollHeight; }
-      inp.value = '';
+      ch.send({ type: 'chat', sender, text: txt }); renderChat({ type: 'chat', sender, text: txt }); inp.value = '';
     };
   }
-  };
-  syncAudioButtons();
 
   const goRestart = document.getElementById('go-restart');
   if (goRestart) goRestart.onclick = () => game.startNewGame();
@@ -51,5 +52,5 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (btnRestart) btnRestart.onclick = () => game.startNewGame();
 
   document.addEventListener('pointerdown', () => UnoAudio.unlock(), { once: true });
-  game.startNewGame();
+  if (!mpSession) game.startNewGame();
 });

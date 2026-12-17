@@ -336,7 +336,8 @@ window.UnoBackend = (function () {
     if (!exists && snap.players.length >= snap.room.max_players) {
       return { ok: false, msg: 'Room sudah penuh.' };
     }
-    const seat = exists ? exists.seat_index : [0, 1, 2, 3].find(s => !snap.players.some(p => p.seat_index === s)) || snap.players.length;
+    const freeSeat = [0, 1, 2, 3].find(s => !snap.players.some(p => p.seat_index === s));
+    const seat = exists ? exists.seat_index : (freeSeat ?? snap.players.length);
     const isHost = snap.room.host_client_id === cid;
     const me = myPlayerPayload(roleId, isHost, seat);
 
@@ -374,6 +375,8 @@ window.UnoBackend = (function () {
     if (!entry) return;
     const p = entry.players.find(x => x.client_id === cid);
     if (p) Object.assign(p, patch);
+    entry.room.player_count = entry.players.length;
+    entry.room.updated_at = new Date().toISOString();
     writeLocalRooms(all);
   }
 
