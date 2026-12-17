@@ -19,11 +19,11 @@
 
   function thinkDelay(diff) {
     switch (diff) {
-      case "easy": return 950 + Math.random() * 450;
-      case "normal": return 800 + Math.random() * 350;
-      case "hard": return 680 + Math.random() * 280;
-      case "super_hard": return 580 + Math.random() * 220;
-      case "impossible": return 500 + Math.random() * 180;
+      case "easy": return 1500 + Math.random() * 1100;
+      case "normal": return 1300 + Math.random() * 1000;
+      case "hard": return 1100 + Math.random() * 900;
+      case "super_hard": return 950 + Math.random() * 800;
+      case "impossible": return 850 + Math.random() * 700;
       default: return 800;
     }
   }
