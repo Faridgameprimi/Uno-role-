@@ -1,0 +1,137 @@
+/* UNO Card Elements & Tabletop Animations */
+.uno-card {
+  position: relative;
+  width: var(--card-w, 86px);
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  overflow: visible;
+  user-select: none;
+  flex-shrink: 0;
+  transition: transform .18s cubic-bezier(.22,1,.36,1), filter .18s ease, box-shadow .18s ease;
+  filter: drop-shadow(0 6px 10px rgba(0,0,0,0.5));
+}
+.uno-card img {
+  width: 100%; height: 100%; object-fit: contain; display: block;
+  border-radius: 9px; pointer-events: none;
+}
+
+.player-hand .uno-card {
+  cursor: pointer;
+}
+.player-hand .uno-card.playable {
+  filter: drop-shadow(0 0 10px rgba(246,196,69,0.58)) drop-shadow(0 8px 12px rgba(0,0,0,0.55));
+}
+.player-hand .uno-card.playable:hover {
+  transform: translateY(-28px) scale(1.14) rotate(0deg) !important;
+  z-index: 60 !important;
+  filter: drop-shadow(0 0 18px rgba(255,225,125,0.85)) drop-shadow(0 16px 24px rgba(0,0,0,0.7));
+}
+.player-hand .uno-card.dimmed {
+  filter: brightness(0.56) saturate(0.75) drop-shadow(0 5px 8px rgba(0,0,0,0.45));
+  cursor: not-allowed;
+}
+.player-hand .uno-card.hacker-mode {
+  filter: drop-shadow(0 0 12px rgba(0,255,136,0.75)) drop-shadow(0 8px 12px rgba(0,0,0,0.5));
+  cursor: pointer;
+}
+.player-hand .uno-card.hacker-mode:hover {
+  transform: translateY(-26px) scale(1.12) rotate(0deg) !important;
+  z-index: 60 !important;
+}
+
+/* Badge showing enemy gimmick origin (vital for Mayor role!) */
+.origin-badge {
+  position: absolute; top: -6px; right: -4px;
+  background: linear-gradient(135deg, #9d4edd, #5a189a);
+  color: #fff; font-size: 8.5px; font-weight: 900; letter-spacing: 0.3px;
+  padding: 2px 5px; border-radius: 99px; border: 1px solid #e0aaff;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.55); pointer-events: none;
+  z-index: 5;
+}
+
+/* Flying Animated Card Clone */
+.flying-card {
+  position: fixed; z-index: 900; pointer-events: none;
+  width: 78px; aspect-ratio: 2 / 3;
+  filter: drop-shadow(0 16px 24px rgba(0,0,0,0.68));
+  will-change: transform, opacity;
+  transition: transform .42s cubic-bezier(.18,.89,.32,1.16), opacity .42s ease;
+}
+.flying-card img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 9px; }
+
+/* Dramatic Fullscreen FX Overlays */
+.fx-overlay {
+  position: fixed; inset: 0; pointer-events: none; z-index: 800;
+  opacity: 0; transition: opacity .2s ease;
+}
+.fx-overlay.flash-fire {
+  background: radial-gradient(circle, rgba(255,140,26,0.55), rgba(220,38,38,0.22) 60%, transparent);
+  animation: fxPulse .65s ease;
+}
+.fx-overlay.flash-shield {
+  background: radial-gradient(circle, rgba(56,217,255,0.45), transparent 65%);
+  animation: fxPulse .6s ease;
+}
+.fx-overlay.flash-rewind {
+  background: conic-gradient(from 0deg, rgba(110,175,255,0.3), transparent, rgba(110,175,255,0.35), transparent);
+  animation: fxSpin .7s ease;
+}
+.fx-overlay.flash-hack {
+  background: repeating-linear-gradient(0deg, rgba(0,255,136,0.14) 0 3px, transparent 3px 10px);
+  animation: fxPulse .55s ease;
+}
+.fx-overlay.flash-danger {
+  background: radial-gradient(circle, transparent 45%, rgba(230,57,70,0.55));
+  animation: fxPulse .55s ease;
+}
+@keyframes fxPulse {
+  0% { opacity: 0; }
+  28% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes fxSpin {
+  0% { opacity: 0; transform: rotate(0deg) scale(1.1); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(-180deg) scale(1); }
+}
+
+.shake-table { animation: tableShake .38s ease; }
+@keyframes tableShake {
+  0%,100% { transform: translate(0, 0); }
+  20% { transform: translate(-8px, 4px); }
+  40% { transform: translate(8px, -4px); }
+  60% { transform: translate(-5px, -3px); }
+  80% { transform: translate(5px, 3px); }
+}
+
+/* Center Action Banner Popup */
+.action-callout {
+  position: fixed; left: 50%; top: 44%; transform: translate(-50%, -50%) scale(0.75);
+  z-index: 820; pointer-events: none; opacity: 0;
+  padding: 14px 28px; border-radius: 16px;
+  background: rgba(8, 14, 16, 0.92);
+  border: 2px solid var(--gold);
+  box-shadow: 0 18px 50px rgba(0,0,0,0.75), 0 0 32px rgba(246,196,69,0.28);
+  text-align: center; max-width: 90vw;
+  transition: transform .25s cubic-bezier(.22,1,.36,1), opacity .25s ease;
+}
+.action-callout.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.action-callout strong { display: block; font-size: 21px; font-weight: 900; color: var(--gold-bright); letter-spacing: 0.5px; }
+.action-callout span { display: block; font-size: 13px; color: #e2eeea; margin-top: 3px; }
+
+/* Confetti Canvas */
+#confetti-canvas {
+  position: fixed; inset: 0; pointer-events: none; z-index: 950;
+}
+
+/* Bot mini card stack */
+.mini-hand-stack {
+  display: flex; align-items: center; justify-content: center;
+  height: 52px; margin-top: 4px;
+}
+.mini-back {
+  width: 30px; height: 45px; border-radius: 4px;
+  box-shadow: 0 3px 6px rgba(0,0,0,0.55);
+  margin-left: -18px;
+}
+.mini-back:first-child { margin-left: 0; }
