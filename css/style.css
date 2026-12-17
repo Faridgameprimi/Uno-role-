@@ -606,3 +606,19 @@ table.clean-table th {
   .seat-card.filled { padding:10px; min-height:170px; }
   .seat-role-picker select { font-size:10px; }
 }
+
+
+/* Liquid-glass surface refinement: restrained translucency, clear hierarchy. */
+.modal, .room-row, .seat-card, .chat-box, .elo-card, .career-card,
+.table-panel, .game-over-card, .mp-chat-drawer {
+  background: linear-gradient(145deg, rgba(30, 36, 46, .82), rgba(13, 18, 25, .76));
+  border: 1px solid rgba(210, 225, 245, .13);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255,255,255,.07);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  backdrop-filter: blur(18px) saturate(135%);
+}
+button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid rgba(120, 201, 255, .85);
+  outline-offset: 2px;
+}
