@@ -572,3 +572,7 @@ table.clean-table th {
   .hide-xs { display: none !important; }
   .avatar-picker { grid-template-columns: repeat(5, 1fr); }
 }
+
+/* Compatibility alias for legacy gold button calls */
+.btn-gold { background: var(--brass); color: #17120B; border: 1px solid var(--brass-bright); }
+.btn-gold:hover { background: var(--brass-bright); }
