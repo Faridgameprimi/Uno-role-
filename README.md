@@ -27,13 +27,13 @@ Karena berjalan murni di sisi klien (static hosting GitHub/Vercel tanpa server b
 | Nezam | Bakar semua kartu berdasarkan 1 warna pilihan | 3 pusingan |
 | Mayor | Buang semua kartu di tangan yang berasal dari gimmick musuh | 3 pusingan |
 | Ghoust | Troll OP: Kontrol/ubah kartu gimmick (terbuka setelah menang 1x) | 5 pusingan |
-| Spammer | Spam semua kartu warna sama sekaligus (tidak bisa saat stack aktif) | 2 pusingan |
+| Spammer | Spam semua kartu dengan warna sama sekaligus | 1 pusingan |
 | Rewind | Putar balik state permainan ke awal pusingan sebelumnya | 2 pusingan |
-| Andiko | Salin role & skill lawan (mulai cooldown setengah, kecuali role terkunci) | No |
-| Whitejack | Teka warna kartu lawan: Benar buang 4 terlemah, Salah tambah 4 | 2 pusingan |
+| Andiko | Salin (Copy) role & skill salah satu pemain di meja | No |
+| Whitejack | Teka warna kartu lawan: Benar buang 4, Salah tambah 4 | 2 pusingan |
 | Blackjack | Teka warna kartu lawan: Benar lawan +4, Salah kamu +4 | 2 pusingan |
-| Purplejack | Teka warna kartu lawan: Benar beri 4 terlemah (Bounty/Shield), Salah ambil 4 acak | 3 pusingan |
+| Purplejack | Teka warna kartu lawan: Benar beri 4 kartu, Salah ambil 4 | 3 pusingan |
 | Bounty | Lock 1 pemain agar semua gimmick tambah dialihkan ke dia | 2 pusingan |
-| Time Assasin | Reset lawan di bawah kartu awal ke kartu awal (maks. Limit - 1) | 10 pusingan |
-| Phamtom | Passive: Mulai Pusingan 2, tepat 10 kartu langsung MENANG | No |
+| Time Assasin | Reset semua lawan ke kartu awal kecuali kamu | 10 pusingan |
+| Phamtom | Passive: Tepat 10 kartu di tangan langsung MENANG | No |
 | Joker | Passive: Lawan tersisa 1 kartu (UNO) otomatis tukar tangan | No |
