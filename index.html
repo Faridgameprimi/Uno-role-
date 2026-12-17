@@ -8,7 +8,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <link rel="stylesheet" href="css/style.css?v=liquid-glass-2-20261217">
+  <link rel="stylesheet" href="css/style.css?v=orange-glass-3">
+  <link rel="stylesheet" href="css/social-admin.css?v=1">
 </head>
 <body class="lobby-body">
   <header class="topbar">
@@ -125,6 +126,16 @@
       </article>
     </section>
 
+    <section class="panel quick-tutorial" id="tutorial">
+      <div class="section-head"><div><h3>Panduan Bermain & Kartu</h3><p>Ringkasan singkat sebelum masuk ke meja.</p></div></div>
+      <div class="tutorial-grid">
+        <article><b>01 · Tujuan</b><p>Habiskan semua kartu di tangan lebih dulu. Ikuti warna atau angka kartu teratas, atau gunakan kartu spesial.</p></article>
+        <article><b>02 · Kartu aksi</b><p>Skip melewati giliran, Reverse membalik arah, Draw menambah kartu, dan Wild mengubah warna aktif.</p></article>
+        <article><b>03 · Skill Role</b><p>Setiap role punya kemampuan unik. Baca deskripsi role sebelum match dan gunakan skill pada momen yang tepat.</p></article>
+        <article><b>04 · Ranked</b><p>Elo diperbarui dari pertandingan Ranked. Mode Classic dan permainan melawan bot tidak mengubah Elo Ranked.</p></article>
+      </div>
+    </section>
+
     <!-- Settings Panel -->
     <div class="section-head">
       <div>
@@ -222,6 +233,7 @@
   <script>
     document.addEventListener('DOMContentLoaded', async () => {
       await window.UnoBackend.init();
+      if (window.UnoBackend.fetchRoleCatalog) window.UnoRoles.addCustomRoles(await window.UnoBackend.fetchRoleCatalog());
       window.UnoAuthUI.init();
 
       document.getElementById('hero-join-form').onsubmit = (e) => {
@@ -333,5 +345,6 @@
       renderRoles(); renderLb(); renderHistory();
     });
   </script>
+  <script src="js/social-admin.js"></script>
 </body>
 </html>

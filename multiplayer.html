@@ -10,6 +10,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <link rel="stylesheet" href="css/style.css?v=liquid-glass-2-20261217">
   <link rel="stylesheet" href="css/table.css?v=liquid-glass-2-20261217">
+  <link rel="stylesheet" href="css/social-admin.css?v=1">
 </head>
 <body class="lobby-body">
   <header class="topbar">
@@ -81,8 +82,8 @@
               <select id="mp-max"><option value="2">2 Pemain</option><option value="3">3 Pemain</option><option value="4" selected>4 Pemain</option></select>
             </div>
             <div class="field">
-              <label>Timer Giliran</label>
-              <select id="mp-timer"><option value="15">15 detik</option><option value="20" selected>20 detik</option><option value="30">30 detik</option></select>
+              <label>Aturan Pertandingan</label>
+              <div class="helper-note" style="margin:0">Jumlah kartu awal dan timer mengikuti konfigurasi server. Hanya admin yang dapat mengubahnya.</div>
             </div>
           </div>
           <div class="field">
@@ -156,5 +157,6 @@
   <script src="js/roles.js"></script>
   <script src="js/auth-ui.js"></script>
   <script src="js/multiplayer-ui.js"></script>
+  <script src="js/social-admin.js"></script>
 </body>
 </html>
