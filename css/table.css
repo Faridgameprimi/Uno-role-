@@ -664,3 +664,93 @@ body,body.table-body{background:radial-gradient(ellipse at 50% 0%,#57331f 0%,#17
  .seat-bottom{width:74%;bottom:4%}
  .player-controls{justify-content:center;gap:12px}
 }
+
+
+/* ===== Portrait-first controls layout patch ===== */
+.seat-bottom{display:flex!important;flex-direction:column-reverse!important;justify-content:flex-end!important;gap:clamp(4px,.8vh,9px)!important}
+.player-controls{order:0;width:min(100%,1100px);margin-inline:auto;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:clamp(5px,.8vw,10px);padding:clamp(5px,.8vw,9px) clamp(7px,1vw,12px)}
+.player-hand{order:1}
+@media (min-width:901px){
+ .seat-bottom{bottom:1.2%;width:82%;left:9%}
+ .player-hand{min-height:clamp(112px,18vh,162px);padding-top:24px}
+ .player-controls .btn{min-height:36px}
+}
+@media (max-width:900px) and (orientation:portrait){
+ body.table-body{height:100dvh!important;min-height:100dvh!important;overflow:hidden!important}
+ body.table-body:after{display:none!important;content:none!important}\n .table-hud,.arena-wrap,.modal-backdrop,.event-feed,.mp-chat-drawer{visibility:visible!important}
+ .table-hud{min-height:42px;padding:5px 8px;gap:4px}
+ .hud-left,.hud-right{gap:4px;min-width:0}
+ .table-hud .btn{font-size:10px;padding:5px 7px;min-height:29px}
+ .hud-pill{font-size:9px;padding:3px 6px}
+ .arena-wrap{flex:1 1 auto;min-height:0;overflow:visible;align-items:flex-start;justify-content:center;padding:5px 7px 0}
+ .table-felt{display:block!important;position:relative;flex:0 0 auto;width:min(96vw,620px)!important;height:clamp(250px,43dvh,430px)!important;min-height:0!important;margin:2px auto 0;border-radius:50%!important;border-width:8px!important;padding:0!important;overflow:visible!important;box-sizing:border-box}
+ .table-felt:before{inset:2.2%!important;border-radius:50%!important}
+ .table-watermark{font-size:clamp(17px,4vw,27px)}
+ .seat-top{position:absolute!important;top:4%!important;left:50%!important;transform:translateX(-50%);width:76%;display:flex;justify-content:center;z-index:3}
+ .seat-left{position:absolute!important;left:2%!important;top:36%!important;width:26%!important}
+ .seat-right{position:absolute!important;right:2%!important;top:36%!important;width:26%!important}
+ .seat-center{position:absolute!important;inset:22% 22% 19%!important;display:flex;justify-content:center;align-items:center;gap:5px}
+ .center-ring{transform:scale(.82);transform-origin:center}
+ .turn-direction{top:12%;font-size:9px;padding:4px 8px}
+ .last-log{left:50%;bottom:7%;transform:translateX(-50%);max-width:68%;font-size:9px;padding:4px 7px}
+ .seat-bottom{position:fixed!important;z-index:60!important;left:0!important;right:0!important;bottom:calc(env(safe-area-inset-bottom,0px) + 5px)!important;width:100vw!important;padding:0 clamp(7px,2vw,13px);box-sizing:border-box;gap:3px!important;align-items:stretch!important;justify-content:flex-end!important;pointer-events:none}
+ .seat-bottom>*{pointer-events:auto}
+ .player-hand{width:100%!important;max-width:none!important;min-height:clamp(76px,13dvh,112px)!important;max-height:17dvh;padding:12px 8px 3px!important;justify-content:flex-start!important;align-items:flex-end!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none;background:rgba(36,23,16,.20);border:1px solid rgba(255,244,232,.12);border-radius:15px;backdrop-filter:blur(12px)}
+ .player-hand::-webkit-scrollbar{display:none}
+ .player-hand .uno-card{--card-w:clamp(43px,11vw,61px);margin-left:var(--overlap,-16px);max-height:15dvh}
+ .player-controls{width:100%!important;max-width:none!important;flex-wrap:wrap!important;justify-content:center!important;gap:5px!important;padding:6px!important;border-radius:16px!important;background:rgba(35,23,17,.66)!important;border:1px solid rgba(255,245,236,.2)!important;box-shadow:0 5px 22px rgba(0,0,0,.22)}
+ .player-controls .btn{min-height:31px!important;padding:5px 9px!important;font-size:10px!important;border-radius:11px!important}
+ .turn-timer-box{padding:3px 7px;gap:4px}
+ .timer-ring{width:19px;height:19px}
+ .timer-num{font-size:11px;min-width:17px}
+ .role-dock{padding:2px 6px 2px 3px;gap:5px}
+ .role-dock img{width:22px;height:32px}
+ .role-dock .rd-info strong{font-size:10px}
+ .role-dock .rd-info small{font-size:8px}
+ .event-feed{left:7px!important;bottom:calc(env(safe-area-inset-bottom,0px) + 112px)!important;width:min(44vw,190px)!important;max-height:65px!important;font-size:9px!important;z-index:45}
+ .last-log{display:none}
+ .mp-chat-drawer{right:7px!important;left:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 112px)!important;width:min(52vw,270px)!important;max-height:32dvh;z-index:46}
+ #game-settings-modal .modal{max-width:calc(100vw - 24px);max-height:80dvh;overflow:auto}
+}
+@media (max-width:900px) and (orientation:landscape){
+ .seat-bottom{bottom:1%!important;width:90%!important;left:5%!important}
+ .player-hand{min-height:clamp(70px,13dvh,105px);padding:12px 12px 2px}
+ .player-hand .uno-card{--card-w:clamp(42px,6vw,58px)}
+ .player-controls{gap:5px;padding:5px 7px}
+}
+
+
+/* ===== Stability patch: scrollable overlays + player nameplates outside felt ===== */
+.modal-backdrop.open{overflow-y:auto!important;overscroll-behavior:contain;align-items:flex-start!important;padding: max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))!important;-webkit-overflow-scrolling:touch}
+.modal-backdrop .modal{flex:0 0 auto;max-height:none;min-height:0;overflow:visible}
+#auth-modal.open,#db-modal.open,#game-settings-modal.open,#gameover-modal.open,#role-switch-modal.open,#choice-modal.open,#role-info-modal.open{z-index:1500}
+#auth-modal .modal,#db-modal .modal,#game-settings-modal .modal,#gameover-modal .modal{width:min(520px,100%);max-height:calc(100dvh - 24px)!important;overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#gameover-modal .modal{margin:auto 0}
+#gameover-modal #go-ranks{max-height:42dvh;overflow:auto;overscroll-behavior:contain}
+#uno-social-modal{overflow-y:auto!important;align-items:flex-start!important;padding: max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))!important;-webkit-overflow-scrolling:touch}
+#uno-social-modal .social-panel{max-height:none!important;min-height:0;overflow:visible!important;margin:auto 0}
+#uno-social-modal .social-content{min-height:0}
+#uno-social-modal .social-list{min-width:0}
+#uno-social-modal .admin-section{min-width:0}
+.player-seats-layer{position:absolute;inset:0;z-index:12;pointer-events:none}
+.player-seats-layer>*{pointer-events:auto}
+@media(max-width:900px) and (orientation:portrait){
+ .arena-wrap{position:relative!important;overflow:visible!important;padding-top:clamp(48px,7dvh,66px)!important}
+ .table-felt{width:min(90vw,620px)!important;height:clamp(220px,36dvh,345px)!important;margin:0 auto!important;overflow:hidden!important}
+ .player-seats-layer{position:absolute;inset:0;overflow:visible}
+ .seat-top{position:absolute!important;top:0!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:31%!important;justify-content:center!important}
+ .seat-left{position:absolute!important;left:1%!important;top:0!important;width:31%!important;justify-content:flex-start!important}
+ .seat-right{position:absolute!important;right:1%!important;left:auto!important;top:0!important;width:31%!important;justify-content:flex-end!important}
+ .bot-panel{width:100%!important;max-width:132px!important;padding:5px 6px!important;background:rgba(30,19,13,.92)!important;border-color:rgba(255,220,190,.38)!important}
+ .bot-meta strong{font-size:10px!important}.bot-meta small{font-size:8px!important}.bot-count{min-width:22px;height:22px;font-size:10px}
+}
+@media(min-width:901px){
+ .arena-wrap{position:relative!important;padding-top:clamp(58px,8vh,78px)!important}
+ .table-felt{height:min(68dvh,650px)!important;width:min(86vw,1100px)!important}
+ .player-seats-layer{position:absolute;inset:0;pointer-events:none}
+ .seat-top{position:absolute!important;top:0!important;left:50%!important;transform:translateX(-50%)!important;width:26%!important;justify-content:center!important}
+ .seat-left{position:absolute!important;left:1%!important;top:0!important;width:26%!important}
+ .seat-right{position:absolute!important;right:1%!important;top:0!important;width:26%!important}
+}
+
+@media(max-width:900px) and (orientation:portrait){.seat-top .bot-panel,.seat-left .bot-panel,.seat-right .bot-panel{max-height:46px;overflow:hidden}.bot-role-row,.bot-status-tags,.mini-hand-stack{display:none!important}}

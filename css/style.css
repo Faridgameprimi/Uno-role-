@@ -907,3 +907,8 @@ body.lobby-body::before { opacity:.018 !important; }
 .panel,.career-card,.mode-card{backdrop-filter:blur(18px);border-color:rgba(255,244,233,.18)}
 
 .quick-tutorial{margin:26px 0}.tutorial-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.tutorial-grid article{padding:14px;border:1px solid rgba(255,245,236,.16);border-radius:15px;background:rgba(255,245,236,.045)}.tutorial-grid b{color:#ffc58e;font-size:13px}.tutorial-grid p{font-size:12px;line-height:1.6;color:var(--ivory-dim);margin-top:7px}@media(max-width:720px){.tutorial-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Modal scroll fix for account/profile settings on small screens */
+.modal-backdrop.open{overflow-y:auto;overscroll-behavior:contain;align-items:flex-start;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+.modal-backdrop.open>.modal{flex:0 0 auto;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+@media(max-width:620px){.modal-backdrop.open{justify-content:center}.modal-backdrop.open>.modal{width:100%;max-height:calc(100dvh - 24px);padding:16px}}
