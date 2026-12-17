@@ -17,15 +17,18 @@ Game kartu web **UNO Role** (terinspirasi **UNO Show 'em No Mercy**) dengan:
 
 **Nota sambungan:** Host perlu kekal membuka halaman match sepanjang permainan kerana state autoritatif berjalan pada tab host. Pemain lain boleh meminta sync semula apabila channel mereka tersambung kembali selagi host masih aktif. Jika host menutup tab atau kehilangan sambungan sepenuhnya, match tidak mempunyai server-side failover.
 
-## Setup GitHub → Supabase → Netlify
+## Setup GitHub → Supabase → Vercel atau Netlify
 1. Buat project di [supabase.com](https://supabase.com), buka **SQL Editor → New query**, jalankan `supabase/schema.sql` (untuk project baharu).
 2. Di Supabase **Authentication → Providers → Email**, matikan **Confirm email** jika mahu akaun baru terus boleh login.
 3. Push folder projek ini ke repository GitHub.
-4. Import repo di [netlify.com](https://app.netlify.com) (build command kosong; konfigurasi `netlify.toml` digunakan).
-5. Tambahkan Environment Variables di Netlify:
+4. Import repo di [Vercel](https://vercel.com/new) dengan Framework Preset **Other** dan Root Directory yang berisi `index.html`.
+5. Tambahkan Environment Variables di Vercel → Project Settings → Environment Variables:
    - `SUPABASE_URL` = Project URL Supabase
-   - `SUPABASE_ANON_KEY` = anon public key Supabase (bukan `service_role`)
-6. Trigger Redeploy.
+   - `SUPABASE_ANON_KEY` = Supabase Publishable Key (`sb_publishable_...`) atau anon public key project lama. Jangan gunakan `service_role`/secret key.
+   Pilih **Production and Preview**.
+6. Jalankan semula deployment (Redeploy). File `api/config.js` menyediakan endpoint Vercel `/api/config` yang dibaca otomatis oleh website.
+
+Untuk Netlify, konfigurasi `netlify.toml` dan function Netlify sedia ada tetap boleh digunakan.
 
 **Database:** patch multiplayer ini menggunakan struktur `rooms` dan `room_players` sedia ada. Tiada migrasi tambahan diperlukan jika `supabase/schema.sql` asal projek ini sudah digunakan.
 
