@@ -172,3 +172,11 @@ $$;
 drop trigger if exists trg_enforce_room_mode_settings on public.rooms;
 create trigger trg_enforce_room_mode_settings before insert or update of is_ranked,settings on public.rooms
 for each row execute function public.enforce_room_mode_settings();
+
+
+-- Allow a sender to retry a previously declined request without creating duplicate rows.
+drop policy if exists "friend_requests_resend_declined" on public.friend_requests;
+create policy "friend_requests_resend_declined" on public.friend_requests
+  for update to authenticated
+  using (auth.uid() = sender_id and status = 'declined')
+  with check (auth.uid() = sender_id and status = 'pending');
