@@ -13,8 +13,8 @@ create table if not exists public.profiles (
 
   level integer not null default 1 check (level >= 1),
   xp integer not null default 0 check (xp >= 0),
-  elo integer not null default 1000 check (elo >= 100),
-  solo_elo integer not null default 1000 check (solo_elo >= 100),
+  elo integer not null default 100 check (elo between 100 and 4000),
+  solo_elo integer not null default 100 check (solo_elo between 100 and 4000),
 
   matches integer not null default 0 check (matches >= 0),
   wins integer not null default 0 check (wins >= 0),
@@ -321,7 +321,7 @@ begin
     end if;
     if p_knocked_out then v_elo_delta := v_elo_delta - 4; end if;
     v_elo_delta := greatest(-40, least(45, v_elo_delta));
-    v_new_elo := greatest(100, v_prof.elo + v_elo_delta);
+    v_new_elo := least(4000, greatest(100, v_prof.elo + v_elo_delta));
   elsif p_match_type = 'solo' then
     v_diff_rating := case lower(coalesce(p_difficulty, 'normal'))
       when 'easy' then 800 when 'normal' then 975 when 'hard' then 1150
@@ -331,7 +331,7 @@ begin
     v_elo_delta := round(24.0 * ((case when p_won then 1.0 else 0.0 end) - v_exp));
     if p_knocked_out then v_elo_delta := v_elo_delta - 4; end if;
     v_elo_delta := greatest(-32, least(36, v_elo_delta));
-    v_new_solo_elo := greatest(100, v_prof.solo_elo + v_elo_delta);
+    v_new_solo_elo := least(4000, greatest(100, v_prof.solo_elo + v_elo_delta));
   end if;
 
   v_mult := case
@@ -417,3 +417,54 @@ grant execute on function public.cleanup_stale_rooms() to anon, authenticated;
 
 do $$ begin alter publication supabase_realtime add table public.rooms; exception when duplicate_object then null; end $$;
 do $$ begin alter publication supabase_realtime add table public.room_players; exception when duplicate_object then null; end $$;
+
+
+-- 6. MULTI-SESSION PROTECTION & PROFILE AVATARS
+-- One authenticated account can occupy only one room/match at a time.
+create unique index if not exists uq_room_players_one_room_per_account
+  on public.room_players(user_id) where user_id is not null;
+
+-- Keep rating in the supported 100-4000 range for both queues.
+alter table public.profiles drop constraint if exists profiles_elo_range;
+alter table public.profiles add constraint profiles_elo_range check (elo between 100 and 4000);
+alter table public.profiles drop constraint if exists profiles_solo_elo_range;
+alter table public.profiles add constraint profiles_solo_elo_range check (solo_elo between 100 and 4000);
+
+-- Create the public 'avatars' storage bucket in Supabase Storage if it does not exist.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', true, 3145728, array['image/png','image/jpeg','image/webp'])
+on conflict (id) do update set public = true, file_size_limit = 3145728,
+  allowed_mime_types = array['image/png','image/jpeg','image/webp'];
+
+drop policy if exists "avatar_read_public" on storage.objects;
+create policy "avatar_read_public" on storage.objects for select using (bucket_id = 'avatars');
+drop policy if exists "avatar_insert_own_folder" on storage.objects;
+create policy "avatar_insert_own_folder" on storage.objects for insert to authenticated
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "avatar_update_own_folder" on storage.objects;
+create policy "avatar_update_own_folder" on storage.objects for update to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+
+drop policy if exists "history_read_public_profiles" on public.match_history;
+create policy "history_read_public_profiles" on public.match_history for select using (true);
+
+
+create or replace function public.lock_room_role_during_match()
+returns trigger language plpgsql as $$
+declare v_status text;
+begin
+  if new.role_id is distinct from old.role_id then
+    select status into v_status from public.rooms where code = old.room_code;
+    if v_status = 'playing' then
+      raise exception 'Role tidak boleh diganti setelah match dimulai.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists trg_lock_room_role_during_match on public.room_players;
+create trigger trg_lock_room_role_during_match
+  before update on public.room_players
+  for each row execute function public.lock_room_role_during_match();
