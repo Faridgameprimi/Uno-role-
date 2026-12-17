@@ -17,7 +17,8 @@
     sfxEnabled: true,
     musicEnabled: true,
     volume: 0.55,
-    drawUntilPlayable: true
+    drawUntilPlayable: true,
+    language: "id"
   };
 
   function makeEmptyStats() {
