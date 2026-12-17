@@ -2,264 +2,336 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>UNO Role (By Mrfarid) — Terinspirasi UNO No Mercy</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>UNO Role (By Mrfarid) — Ranked & Multiplayer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/cards.css">
 </head>
 <body class="lobby-body">
-
-  <!-- Top Navbar -->
   <header class="topbar">
     <a class="brand" href="index.html">
-      <div class="brand-badge">UNO</div>
+      <div class="brand-mark">UNO</div>
       <div>
-        <h1>UNO <span>ROLE</span></h1>
-        <small>By Mrfarid • No Mercy Edition</small>
+        <h1>UNO <span>Role</span></h1>
+        <small>By Mrfarid · Club Edition</small>
       </div>
     </a>
-    <nav class="nav-actions">
-      <button class="btn btn-outline btn-sm" id="btn-open-auth">🔑 Login / Register</button>
-      <button class="btn btn-ghost btn-sm" id="btn-logout-nav" style="display:none;">Keluar</button>
-      <div class="user-chip" id="user-chip" title="Kelola Akun"></div>
+    <nav class="nav-links">
+      <a class="nav-link active" href="index.html">Lobby</a>
+      <a class="nav-link " href="multiplayer.html">Multiplayer</a>
+      <a class="nav-link" href="index.html#roles">15 Role</a>
+      <a class="nav-link" href="index.html#leaderboard">Leaderboard</a>
     </nav>
+    <div class="nav-actions">
+      <button class="db-status-dot hide-xs" type="button" id="db-status-btn">Mode Lokal</button>
+      <div class="user-chip" id="nav-user-chip" title="Profil & Statistik">
+        <div class="avatar-badge" id="nav-avatar">T</div>
+        <div class="meta hide-xs">
+          <strong id="nav-username">Tamu</strong>
+          <small id="nav-level">LV 1 · Lokal</small>
+        </div>
+      </div>
+      <button class="btn btn-brass btn-sm" type="button" id="btn-open-auth">Masuk</button>
+    </div>
   </header>
 
   <main class="container">
-    <!-- Hero -->
     <section class="hero">
       <div>
-        <div class="hero-tag">🔥 Terinspirasi UNO Show 'em No Mercy</div>
-        <h2>Kartu Brutal, <span class="accent">15 Role OP</span> &amp; Duel Tanpa Ampun!</h2>
-        <p>
-          Rasakan sensasi meja kartu penuh strategi ala casino modern dengan stack <strong>+2/+4/+6/+10</strong>,
-          <strong>Reverse +4</strong>, <strong>Color Roulette</strong>, <strong>Mercy Knockout</strong>,
-          serta 15 role eksklusif racikan <strong>Mrfarid</strong> lengkap dengan 5 level Bot AI hingga <em>Impossible</em>.
-        </p>
+        <span class="eyebrow">15 Role Unik · Rules No Mercy · Room Code PvP</span>
+        <h2>Meja kartu gelap, <em>strategi tanpa ampun.</em></h2>
+        <p>Mainkan <strong>UNO Role</strong> dengan 15 karakter skill mematikan — Hacker, Shield, Nezam, Mayor, Rewind, Andiko, Trio Jack, Bounty, Time Assasin, hingga Ghoust. Sekarang hadir dengan Multiplayer Online, Dual Elo (PvP & Solo), sistem Level/XP, dan auto-rapikan kartu tiap pusingan.</p>
         <div class="hero-cta">
-          <a href="uno-role.html" class="btn btn-gold btn-lg">🎭 Main UNO Role</a>
-          <a href="uno-no-mercy.html" class="btn btn-crimson btn-lg">💥 Main No Mercy</a>
+          <a class="btn btn-brass btn-lg" href="uno-role.html">Main UNO Role</a>
+          <a class="btn btn-emerald btn-lg" href="multiplayer.html">Buat / Cari Room</a>
+          <a class="btn btn-outline btn-lg" href="uno-no-mercy.html">Mode No Mercy</a>
         </div>
+        <form class="quick-join" id="hero-join-form">
+          <input id="hero-room-code" maxlength="8" placeholder="Masukkan kode room (cth: A7K9PX)">
+          <button class="btn btn-brass btn-sm" type="submit">Gabung Room</button>
+        </form>
       </div>
-      <div class="hero-showcase" aria-hidden="true">
-        <img class="hero-card" src="assets/roles/hacker.png" alt="Hacker Role">
-        <img class="hero-card" src="assets/cards/wild_draw10.png" alt="Wild +10">
-        <img class="hero-card" src="assets/cards/wild_rev4.png" alt="Wild Reverse +4">
-        <img class="hero-card" src="assets/roles/ghoust.png" alt="Ghoust Role">
+      <div class="hero-deck-frame" aria-hidden="true">
+        <img class="hero-card" src="assets/cards/wild_draw10.png" alt="">
+        <img class="hero-card" src="assets/cards/red_draw4.png" alt="">
+        <img class="hero-card" src="assets/cards/wild_rev4.png" alt="">
+        <img class="hero-card" src="assets/cards/blue_discard_all.png" alt="">
       </div>
     </section>
 
-    <!-- Mode Selector -->
+    <!-- Career / Level / Dual Elo Strip -->
+    <section class="career-strip">
+      <div class="career-card">
+        <div class="career-top">
+          <div class="avatar-badge lg" id="career-avatar">T</div>
+          <div class="career-meta">
+            <strong id="career-name">Tamu</strong>
+            <small id="career-sub">Mode Tamu — login untuk simpan cloud & Ranked PvP</small>
+          </div>
+        </div>
+        <div class="xp-bar-wrap"><div class="xp-bar-fill" id="career-xp-fill" style="width:0%"></div></div>
+        <div class="xp-caption">
+          <span id="career-xp-label">Level 1</span>
+          <span id="career-xp-num">0 / 150 XP</span>
+        </div>
+      </div>
+
+      <div class="career-card">
+        <div class="elo-card-head">
+          <span class="elo-label">Ranked PvP Elo</span>
+          <span class="tier-pill" id="career-pvp-tier" style="color:#C2C9D2">Silver</span>
+        </div>
+        <div class="elo-value" id="career-pvp-elo">1000</div>
+        <div class="elo-sub" id="career-pvp-sub">0 Menang / 0 PvP</div>
+      </div>
+
+      <div class="career-card">
+        <div class="elo-card-head">
+          <span class="elo-label">Solo AI Elo</span>
+          <span class="tier-pill" id="career-solo-tier" style="color:#C2C9D2">Silver</span>
+        </div>
+        <div class="elo-value" id="career-solo-elo">1000</div>
+        <div class="elo-sub" id="career-solo-sub">0 Menang · Streak terbaik 0</div>
+      </div>
+    </section>
+
+    <!-- Mode Cards -->
     <section class="mode-grid">
-      <article class="mode-card role-mode">
-        <span class="mode-pill">Mode Utama • 15 Role</span>
-        <h3>UNO Role (By Mrfarid)</h3>
-        <p>Gabungan aturan brutal UNO No Mercy dengan 15 kartu role unik, sistem cooldown pusingan, skill timer, dan combo troll OP seperti Ghoust, Rewind, Bounty &amp; Time Assasin.</p>
-        <div class="mode-features">
-          <span>🛡️ Shield Reflect</span>
-          <span>🔥 Nezam Inferno</span>
-          <span>⏪ Rewind</span>
-          <span>🃏 Joker Swap</span>
-          <span>👻 Ghoust (Unlock Win 1x)</span>
-        </div>
-        <div style="margin-top:auto;padding-top:8px;">
-          <a href="uno-role.html" class="btn btn-gold">Masuk Meja UNO Role →</a>
-        </div>
+      <article class="mode-card featured">
+        <span class="mode-tag">Utama</span>
+        <h3>UNO Role (15 Karakter)</h3>
+        <p>Tiap pemain membawa 1 role dengan skill aktif atau pasif pembalik keadaan — dari Hack kartu, Rewind waktu, hingga tebakan Trio Jack.</p>
+        <div class="mode-specs"><span>15 Role</span><span>Stack +10</span><span>Auto-Sort / Pusingan</span></div>
+        <a class="btn btn-brass" href="uno-role.html" style="margin-top:auto">Main Solo vs Bot</a>
       </article>
 
-      <article class="mode-card mercy-mode">
-        <span class="mode-pill">Mode Klasik Brutal</span>
-        <h3>UNO No Mercy</h3>
-        <p>Murni skill kartu tanpa role! Tumpuk serangan +2 hingga +10, tukar tangan di kartu 7, putar semua tangan di kartu 0, dan gugurkan lawan lewat aturan Mercy Limit.</p>
-        <div class="mode-features">
-          <span>+10 Stack</span>
-          <span>⇄ Reverse +4</span>
-          <span>🎡 Color Roulette</span>
-          <span>🗑️ Discard All</span>
-          <span>💀 Mercy Knockout</span>
-        </div>
-        <div style="margin-top:auto;padding-top:8px;">
-          <a href="uno-no-mercy.html" class="btn btn-crimson">Masuk Meja No Mercy →</a>
-        </div>
+      <article class="mode-card">
+        <span class="mode-tag emerald">Online PvP</span>
+        <h3>Multiplayer Room Code</h3>
+        <p>Buat room privat atau publik, bagikan link <code>?room=KODE</code> ke teman, chat di waiting room, dan naikkan Ranked PvP Elo secara live.</p>
+        <div class="mode-specs"><span>2–4 Pemain</span><span>Casual & Ranked</span><span>Realtime Sync</span></div>
+        <a class="btn btn-emerald" href="multiplayer.html" style="margin-top:auto">Buka Lobby Mabar</a>
+      </article>
+
+      <article class="mode-card">
+        <span class="mode-tag crimson">Hardcore</span>
+        <h3>UNO No Mercy Klasik</h3>
+        <p>Murni skill kartu tanpa role: tumpukan +2/+4/+6/+10, tukar tangan kartu 7, putar meja kartu 0, dan knockout di 25 kartu.</p>
+        <div class="mode-specs"><span>25-Card KO</span><span>0 Pass / 7 Swap</span><span>Roulette</span></div>
+        <a class="btn btn-vermilion" href="uno-no-mercy.html" style="margin-top:auto">Main No Mercy</a>
       </article>
     </section>
 
     <!-- Settings Panel -->
     <div class="section-head">
       <div>
-        <h3>⚙️ Pengaturan Pertandingan</h3>
-        <p>Semua pengaturan otomatis tersimpan untuk kedua mode permainan.</p>
+        <h3>Pengaturan Meja</h3>
+        <p>Tersimpan otomatis sebelum masuk ke arena permainan.</p>
       </div>
     </div>
     <section class="panel">
       <div class="settings-grid">
         <div class="setting-group">
-          <label>Jumlah Kartu Awal</label>
-          <div class="pill-row">
-            <button class="pill" data-setting="startCards" data-value="7">7 Kartu</button>
-            <button class="pill" data-setting="startCards" data-value="12">12 Kartu</button>
-            <button class="pill" data-setting="startCards" data-value="24">24 Kartu</button>
+          <label>Tingkat Kesulitan Bot</label>
+          <div class="pill-row" id="set-diff">
+            <button class="pill" data-val="easy">Easy</button>
+            <button class="pill" data-val="normal">Normal</button>
+            <button class="pill" data-val="hard">Hard</button>
+            <button class="pill" data-val="super_hard">Super Hard</button>
+            <button class="pill" data-val="impossible">Impossible</button>
           </div>
         </div>
-
         <div class="setting-group">
-          <label>Limit Kartu Kalah (Mercy)</label>
-          <div class="pill-row">
-            <button class="pill" data-setting="mercyLimit" data-value="24">24 Limit</button>
-            <button class="pill" data-setting="mercyLimit" data-value="48">48 Limit</button>
-            <button class="pill" data-setting="mercyLimit" data-value="72">72 Limit</button>
+          <label>Kartu Awal</label>
+          <div class="pill-row" id="set-cards">
+            <button class="pill" data-val="5">5 Kartu</button>
+            <button class="pill" data-val="7">7 Kartu</button>
+            <button class="pill" data-val="10">10 Kartu</button>
           </div>
         </div>
-
         <div class="setting-group">
-          <label>Tingkat Kesulitan Bot (5 Mode)</label>
-          <div class="pill-row">
-            <button class="pill" data-setting="difficulty" data-value="easy">Easy</button>
-            <button class="pill" data-setting="difficulty" data-value="normal">Normal</button>
-            <button class="pill" data-setting="difficulty" data-value="hard">Hard</button>
-            <button class="pill" data-setting="difficulty" data-value="super_hard">Super Hard</button>
-            <button class="pill" data-setting="difficulty" data-value="impossible">Impossible</button>
+          <label>Timer Giliran</label>
+          <div class="pill-row" id="set-timer">
+            <button class="pill" data-val="15">15s</button>
+            <button class="pill" data-val="20">20s</button>
+            <button class="pill" data-val="30">30s</button>
           </div>
         </div>
-
         <div class="setting-group">
-          <label>Jumlah Lawan Bot</label>
-          <div class="pill-row">
-            <button class="pill" data-setting="botCount" data-value="1">1 Bot</button>
-            <button class="pill" data-setting="botCount" data-value="2">2 Bot</button>
-            <button class="pill" data-setting="botCount" data-value="3">3 Bot</button>
-          </div>
-        </div>
-
-        <div class="setting-group">
-          <label>Timer Menaruh Kartu</label>
-          <div class="pill-row">
-            <button class="pill" data-setting="turnTimer" data-value="15">15s</button>
-            <button class="pill" data-setting="turnTimer" data-value="25">25s</button>
-            <button class="pill" data-setting="turnTimer" data-value="40">40s</button>
-          </div>
-        </div>
-
-        <div class="setting-group">
-          <label>Timer Pakai Skill</label>
-          <div class="pill-row">
-            <button class="pill" data-setting="skillTimer" data-value="10">10s</button>
-            <button class="pill" data-setting="skillTimer" data-value="15">15s</button>
-            <button class="pill" data-setting="skillTimer" data-value="20">20s</button>
-          </div>
-        </div>
-
-        <div class="setting-group">
-          <label>Audio &amp; Soundtrack</label>
-          <div class="pill-row" style="margin-bottom:8px;">
-            <button class="pill" data-setting="sfxEnabled" data-value="true">SFX On</button>
-            <button class="pill" data-setting="sfxEnabled" data-value="false">SFX Off</button>
-            <button class="pill" data-setting="musicEnabled" data-value="true">Musik On</button>
-            <button class="pill" data-setting="musicEnabled" data-value="false">Musik Off</button>
-          </div>
-          <input type="range" id="volume-slider" min="0" max="100" value="55" style="width:100%;accent-color:var(--gold);">
-        </div>
-
-        <div class="setting-group">
-          <label>Aturan Tarik Kartu</label>
-          <div class="pill-row">
-            <button class="pill" data-setting="drawUntilPlayable" data-value="true">Tarik s/d Cocok</button>
-            <button class="pill" data-setting="drawUntilPlayable" data-value="false">Tarik 1 Kartu</button>
-          </div>
-        </div>
-
-        <div class="setting-group">
-          <label data-i18n="langLabel">Bahasa (Language)</label>
-          <div class="pill-row">
-            <button class="pill" data-setting="language" data-value="id" data-i18n="langId">Indonesia</button>
-            <button class="pill" data-setting="language" data-value="en" data-i18n="langEn">Inggeris (EN)</button>
-            <button class="pill" data-setting="language" data-value="ms" data-i18n="langMs">Melayu (MS)</button>
+          <label>Auto-Rapikan Kartu Tiap Pusingan</label>
+          <div class="pill-row" id="set-autosort">
+            <button class="pill" data-val="true">Aktif</button>
+            <button class="pill" data-val="false">Manual</button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 15 Role Selector & Gallery -->
-    <div class="section-head">
+    <!-- 15 Role Codex -->
+    <div class="section-head" id="roles">
       <div>
-        <h3>🎭 Pilih Role Favoritmu (15 Role)</h3>
-        <p id="ghoust-status-line">Klik kartu role untuk menggunakannya di mode UNO Role.</p>
+        <h3>Pilih Role Favorit (15 Karakter)</h3>
+        <p>Klik salah satu karakter untuk langsung memakainya di match berikutnya.</p>
       </div>
-      <a href="uno-role.html" class="btn btn-emerald btn-sm">Gas Main Dengan Role Ini →</a>
+      <button class="btn btn-outline btn-sm" id="btn-pick-random-role" type="button">Acak Role</button>
     </div>
-    <section class="role-grid" id="role-gallery"></section>
+    <section class="role-grid" id="role-codex-grid"></section>
 
-    <!-- Player Data & Leaderboard -->
-    <section class="two-col">
-      <div class="panel">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <h3>📊 Player Data &amp; Riwayat</h3>
-          <div style="display:flex;gap:6px;">
-            <button class="btn btn-outline btn-sm" id="btn-export-data">⬇ Export JSON</button>
-            <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
-              ⬆ Import <input type="file" id="import-file" accept=".json" style="display:none;">
-            </label>
+    <!-- Leaderboard + Match History -->
+    <div class="two-col" id="leaderboard">
+      <section class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <h3 style="font-family:var(--font-display);font-size:18px;font-weight:800">Leaderboard Global</h3>
+          <div class="pill-row" id="lb-tabs">
+            <button class="pill active" data-lb="elo">PvP Elo</button>
+            <button class="pill" data-lb="solo_elo">Solo Elo</button>
+            <button class="pill" data-lb="level">Level</button>
           </div>
         </div>
-        <div class="stat-row" id="profile-stats-grid"></div>
+        <div id="lb-note" class="elo-sub" style="margin-bottom:6px"></div>
         <table class="clean-table">
-          <thead><tr><th>Mode</th><th>Role</th><th>Bot</th><th>Hasil</th></tr></thead>
-          <tbody id="history-tbody"></tbody>
+          <thead><tr><th>#</th><th>Pemain</th><th>LV</th><th>Tier</th><th>Skor</th></tr></thead>
+          <tbody id="lb-body"></tbody>
         </table>
-      </div>
+      </section>
 
-      <div class="panel">
-        <h3>🏆 Leaderboard Lokal</h3>
-        <p style="font-size:12.5px;color:var(--muted);margin-top:4px;">Rekor semua akun terdaftar di browser ini (tersimpan via localStorage).</p>
+      <section class="panel">
+        <h3 style="font-family:var(--font-display);font-size:18px;font-weight:800;margin-bottom:8px">Riwayat Pertandingan</h3>
         <table class="clean-table">
-          <thead><tr><th>Rank</th><th>Pemain</th><th>Menang</th><th>WR</th></tr></thead>
-          <tbody id="leaderboard-tbody"></tbody>
+          <thead><tr><th>Hasil</th><th>Mode / Role</th><th>Durasi</th><th>XP</th><th>Elo</th></tr></thead>
+          <tbody id="hist-body"></tbody>
         </table>
-      </div>
-    </section>
+      </section>
+    </div>
   </main>
 
-  <footer class="footer">
-    <strong>UNO Role (By Mrfarid)</strong> • Terinspirasi dari UNO Show 'em No Mercy • Siap Upload ke GitHub &amp; Vercel
-  </footer>
-
-  <!-- Auth Modal (Login / Register) -->
-  <div class="modal-backdrop" id="auth-modal">
-    <div class="modal">
-      <div class="modal-head">
-        <h3>Akun Pemain</h3>
-        <button class="modal-close" id="auth-close">×</button>
-      </div>
-      <div class="tabs">
-        <button class="tab-btn active" id="tab-login">Login</button>
-        <button class="tab-btn" id="tab-register">Register</button>
-      </div>
-      <div class="form-msg" id="auth-msg"></div>
-
-      <form id="form-login">
-        <div class="field"><label>Username</label><input id="login-user" required placeholder="contoh: mrfarid"></div>
-        <div class="field"><label>Password</label><input id="login-pass" type="password" required placeholder="••••"></div>
-        <button type="submit" class="btn btn-gold" style="width:100%;">Masuk Akun</button>
-      </form>
-
-      <form id="form-register" style="display:none;">
-        <div class="field"><label>Username (min 3, huruf/angka/_)</label><input id="reg-user" required placeholder="contoh: mrfarid"></div>
-        <div class="field"><label>Nama Tampilan</label><input id="reg-name" required placeholder="Mrfarid"></div>
-        <div class="field"><label>Password (min 4 karakter)</label><input id="reg-pass" type="password" required placeholder="••••"></div>
-        <div class="field">
-          <label>Pilih Avatar</label>
-          <div class="avatar-picker" id="avatar-picker"></div>
-        </div>
-        <button type="submit" class="btn btn-emerald" style="width:100%;">Daftar &amp; Simpan Data</button>
-      </form>
-    </div>
-  </div>
+  <footer class="footer">UNO Role (By Mrfarid) · Club Edition · Dibuat ulang dengan Multiplayer Room Code, Supabase Auth & Dual Elo</footer>
 
   <div class="toast-container" id="toast-container"></div>
 
+  <script src="js/config.js"></script>
+  <script src="js/rank.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/backend.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/roles.js"></script>
   <script src="js/auth-ui.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await window.UnoBackend.init();
+      window.UnoAuthUI.init();
+
+      document.getElementById('hero-join-form').onsubmit = (e) => {
+        e.preventDefault();
+        const code = document.getElementById('hero-room-code').value.trim().toUpperCase();
+        if (code) location.href = 'multiplayer.html?room=' + encodeURIComponent(code);
+        else location.href = 'multiplayer.html';
+      };
+
+      function bindPills(groupId, key, cast = v => v) {
+        const wrap = document.getElementById(groupId);
+        if (!wrap) return;
+        const cur = String(window.UnoStorage.getSettings()[key]);
+        wrap.querySelectorAll('.pill').forEach(p => {
+          p.classList.toggle('active', p.dataset.val === cur);
+          p.onclick = () => {
+            window.UnoStorage.saveSettings({ [key]: cast(p.dataset.val) });
+            wrap.querySelectorAll('.pill').forEach(x => x.classList.remove('active'));
+            p.classList.add('active');
+            window.UnoAudio.sfx('click');
+          };
+        });
+      }
+      bindPills('set-diff', 'difficulty');
+      bindPills('set-cards', 'startCards', Number);
+      bindPills('set-timer', 'turnSeconds', Number);
+      bindPills('set-autosort', 'autoSortEveryRound', v => v === 'true');
+
+      function renderRoles() {
+        const grid = document.getElementById('role-codex-grid');
+        const sel = window.UnoStorage.getSettings().selectedRole;
+        const unlocked = window.UnoBackend.getState().profile.ghoust_unlocked;
+        grid.innerHTML = '';
+        window.UnoRoles.ROLES.forEach(r => {
+          const locked = r.requiresWin && !unlocked;
+          const d = document.createElement('div');
+          d.className = 'role-tile' + (locked ? ' locked' : '') + (sel === r.id ? ' selected' : '');
+          d.innerHTML = `
+            ${locked ? '<span class="lock-badge">WIN 1X</span>' : ''}
+            <img src="${r.image}" alt="${r.name}" loading="lazy">
+            <div class="rt-name"><strong>${r.name}</strong><span class="rt-cd">${r.cdLabel}</span></div>
+            <p>${r.short}</p>
+          `;
+          if (!locked) d.onclick = () => {
+            window.UnoStorage.saveSettings({ selectedRole: r.id });
+            window.UnoAudio.sfx('click');
+            window.UnoAuthUI.toast(`Role dipilih: ${r.name}`, 'success');
+            renderRoles();
+          };
+          grid.appendChild(d);
+        });
+      }
+      document.getElementById('btn-pick-random-role').onclick = () => {
+        window.UnoStorage.saveSettings({ selectedRole: 'random' });
+        window.UnoAudio.sfx('shuffle');
+        window.UnoAuthUI.toast('Role diatur ke Acak!', 'info');
+        renderRoles();
+      };
+
+      let curBoard = 'elo';
+      async function renderLb() {
+        const { rows, isOnline } = await window.UnoBackend.fetchLeaderboard(curBoard, 15);
+        document.getElementById('lb-note').textContent = isOnline
+          ? 'Data realtime dari Supabase PostgreSQL'
+          : 'Menampilkan data lokal. Hubungkan Supabase untuk leaderboard global.';
+        const body = document.getElementById('lb-body');
+        body.innerHTML = rows.map((r, i) => {
+          const val = curBoard === 'solo_elo' ? (r.solo_elo || 1000) : (curBoard === 'level' ? (r.level || 1) : (r.elo || 1000));
+          const tier = window.UnoRank.getTier(curBoard === 'level' ? (r.elo || 1000) : val);
+          return `<tr>
+            <td class="mono">${i + 1}</td>
+            <td><strong>${window.UnoRank.escapeHtml(r.display_name || r.username)}</strong></td>
+            <td class="mono">LV ${r.level || 1}</td>
+            <td><span class="tier-pill" style="color:${tier.color}">${tier.short}</span></td>
+            <td class="mono"><strong>${val}</strong></td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="5" style="color:var(--muted)">Belum ada data.</td></tr>';
+      }
+
+      async function renderHistory() {
+        const rows = await window.UnoBackend.fetchMatchHistory(10);
+        const body = document.getElementById('hist-body');
+        if (!rows.length) {
+          body.innerHTML = '<tr><td colspan="5" style="color:var(--muted)">Belum ada pertandingan. Ayo main!</td></tr>';
+          return;
+        }
+        body.innerHTML = rows.map(h => {
+          const d = Number(h.elo_delta || 0);
+          return `<tr>
+            <td class="${h.won ? 'badge-win' : 'badge-lose'}">${h.won ? 'WIN' : (h.knocked_out ? 'KO' : 'LOSE')}</td>
+            <td>${h.mode === 'no_mercy' ? 'No Mercy' : (h.role_id || 'Role')}</td>
+            <td class="mono">${window.UnoRank.formatDuration(h.duration_sec)}</td>
+            <td class="mono" style="color:var(--brass-bright)">+${h.xp_gained || 0}</td>
+            <td class="mono">${h.match_type === 'pvp_casual' ? '±0' : ((d >= 0 ? '+' : '') + d)}</td>
+          </tr>`;
+        }).join('');
+      }
+
+      document.querySelectorAll('#lb-tabs .pill').forEach(p => {
+        p.onclick = () => {
+          document.querySelectorAll('#lb-tabs .pill').forEach(x => x.classList.remove('active'));
+          p.classList.add('active');
+          curBoard = p.dataset.lb;
+          renderLb();
+        };
+      });
+
+      window.UnoBackend.onAuthChange(() => { renderRoles(); renderLb(); renderHistory(); });
+      renderRoles(); renderLb(); renderHistory();
+    });
+  </script>
 </body>
 </html>

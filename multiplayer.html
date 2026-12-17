@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Multiplayer Room Code — UNO Role</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/table.css">
+</head>
+<body class="lobby-body">
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <div class="brand-mark">UNO</div>
+      <div>
+        <h1>UNO <span>Role</span></h1>
+        <small>By Mrfarid · Club Edition</small>
+      </div>
+    </a>
+    <nav class="nav-links">
+      <a class="nav-link " href="index.html">Lobby</a>
+      <a class="nav-link active" href="multiplayer.html">Multiplayer</a>
+      <a class="nav-link" href="index.html#roles">15 Role</a>
+      <a class="nav-link" href="index.html#leaderboard">Leaderboard</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="db-status-dot hide-xs" type="button" id="db-status-btn">Mode Lokal</button>
+      <div class="user-chip" id="nav-user-chip" title="Profil & Statistik">
+        <div class="avatar-badge" id="nav-avatar">T</div>
+        <div class="meta hide-xs">
+          <strong id="nav-username">Tamu</strong>
+          <small id="nav-level">LV 1 · Lokal</small>
+        </div>
+      </div>
+      <button class="btn btn-brass btn-sm" type="button" id="btn-open-auth">Masuk</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px">
+      <div>
+        <span class="eyebrow">Mabar Online & Local Tab Test</span>
+        <h2 style="font-family:var(--font-display);font-size:30px;font-weight:800;letter-spacing:-0.02em">Lobby Multiplayer</h2>
+      </div>
+      <span class="hud-pill gold" id="mp-conn-badge">Menghubungkan...</span>
+    </div>
+
+    <div id="mp-lobby-view">
+      <div class="mp-grid">
+        <section class="panel">
+          <h3 style="font-family:var(--font-display);font-size:19px;font-weight:800;margin-bottom:12px">Buat Room Baru</h3>
+          <div class="field">
+            <label>Mode Permainan</label>
+            <select id="mp-mode">
+              <option value="uno_role">UNO Role (15 Karakter)</option>
+              <option value="no_mercy">UNO No Mercy Klasik</option>
+            </select>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="field">
+              <label>Tipe Match</label>
+              <select id="mp-type">
+                <option value="casual">Casual (Boleh Tamu)</option>
+                <option value="ranked">Ranked PvP (Wajib Login)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Visibilitas</label>
+              <select id="mp-vis">
+                <option value="public">Publik (Tampil di Daftar)</option>
+                <option value="private">Privat (Hanya Kode)</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="field">
+              <label>Max Pemain</label>
+              <select id="mp-max"><option value="2">2 Pemain</option><option value="3">3 Pemain</option><option value="4" selected>4 Pemain</option></select>
+            </div>
+            <div class="field">
+              <label>Timer Giliran</label>
+              <select id="mp-timer"><option value="15">15 detik</option><option value="20" selected>20 detik</option><option value="30">30 detik</option></select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Role Kamu</label>
+            <select id="mp-role-select"></select>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ivory-dim);margin-bottom:14px;cursor:pointer">
+            <input type="checkbox" id="mp-fill-bots" checked> Isi slot kosong dengan Bot (non-aktif pada Ranked)
+          </label>
+          <button class="btn btn-brass btn-lg" id="btn-create-room" type="button" style="width:100%">Buat Room & Dapat Kode</button>
+        </section>
+
+        <section class="panel" style="display:flex;flex-direction:column;gap:14px">
+          <div>
+            <h3 style="font-family:var(--font-display);font-size:19px;font-weight:800;margin-bottom:10px">Gabung via Kode Room</h3>
+            <form id="form-join-code" class="quick-join" style="max-width:none">
+              <input id="join-code-input" maxlength="8" required placeholder="cth: K9P2XA">
+              <button class="btn btn-emerald" type="submit">Gabung</button>
+            </form>
+          </div>
+          <div style="flex:1">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <h4 style="font-family:var(--font-display);font-size:15px">Room Publik Tersedia</h4>
+              <button class="btn btn-ghost btn-sm" id="btn-refresh-rooms" type="button">Segarkan</button>
+            </div>
+            <div class="room-list" id="public-room-list"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Waiting Room View -->
+    <div id="mp-waiting-view" style="display:none">
+      <div class="waiting-code-box">
+        <div>
+          <span class="eyebrow" style="margin-bottom:4px">Kode Room Undangan</span>
+          <div class="room-code-big" id="wait-room-code">------</div>
+          <div class="elo-sub" id="wait-room-meta" style="margin-top:4px"></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-outline btn-sm" id="btn-copy-code" type="button">Salin Kode</button>
+          <button class="btn btn-brass btn-sm" id="btn-copy-link" type="button">Salin Link Invite</button>
+          <button class="btn btn-vermilion btn-sm" id="btn-leave-mp" type="button">Keluar</button>
+        </div>
+      </div>
+
+      <div class="seat-grid" id="wait-seat-grid"></div>
+
+      <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin:14px 0 18px">
+        <button class="btn btn-outline btn-lg" id="btn-ready-mp" type="button">Saya Siap</button>
+        <button class="btn btn-emerald btn-lg" id="btn-start-mp" type="button">Mulai Pertandingan</button>
+      </div>
+
+      <div class="chat-box">
+        <div class="chat-log" id="mp-chat-log"></div>
+        <form class="chat-form" id="mp-chat-form">
+          <input id="mp-chat-input" maxlength="160" placeholder="Kirim pesan ke pemain di room...">
+          <button class="btn btn-brass btn-sm" type="submit">Kirim</button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/rank.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/backend.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/roles.js"></script>
+  <script src="js/auth-ui.js"></script>
+  <script src="js/multiplayer-ui.js"></script>
+</body>
+</html>

@@ -2,139 +2,158 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>UNO Role (By Mrfarid)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Arena UNO Role — By Mrfarid</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/cards.css">
   <link rel="stylesheet" href="css/table.css">
 </head>
 <body class="table-body">
-
-  <!-- Top Compact HUD -->
   <header class="table-hud">
     <div class="hud-left">
-      <a href="index.html" class="btn btn-ghost btn-sm">← Lobby</a>
-      <span class="hud-pill gold hud-hide-sm">🎭 MODE UNO ROLE</span>
-      <span class="hud-pill" id="hud-round">Pusingan 1</span>
-      <span class="hud-pill cyan hud-hide-sm" id="hud-diff">Bot: Normal</span>
-      <span class="hud-pill danger hud-hide-sm" id="hud-mercy">Limit: 24</span>
+      <a class="btn btn-ghost btn-sm" href="index.html">← Lobby</a>
+      <span class="hud-pill gold" id="hud-round">Pusingan 1</span>
+      <span class="hud-pill hud-hide-sm" id="hud-diff">Normal</span>
+      <span class="hud-pill danger hud-hide-sm" id="hud-mercy">KO 25</span>
+      <span class="hud-pill emerald" id="hud-room-pill" style="display:none">ROOM</span>
     </div>
     <div class="hud-right">
-      <button class="btn btn-outline btn-sm" id="btn-pick-role-ingame">🎭 Ganti Role</button>
-      <button class="btn btn-ghost btn-sm" id="btn-toggle-sfx">🔊 SFX</button>
-      <button class="btn btn-ghost btn-sm" id="btn-toggle-music">🎵 Musik</button>
-      <button class="btn btn-outline btn-sm" id="btn-restart-top">↻ Ulang</button>
+      <button class="btn btn-ghost btn-sm" type="button" id="btn-mp-chat" style="display:none">Chat</button>
+      <button class="btn btn-ghost btn-sm hud-hide-sm" type="button" id="btn-pick-role-ingame">Ganti Role</button>
+      <button class="btn btn-ghost btn-sm" type="button" id="btn-toggle-sfx">SFX On</button>
+      <button class="btn btn-ghost btn-sm hud-hide-sm" type="button" id="btn-toggle-music">Musik On</button>
+      <button class="btn btn-outline btn-sm" type="button" id="btn-restart-top">Ulang</button>
     </div>
   </header>
 
-  <!-- Tabletop Felt Arena -->
   <main class="arena-wrap">
-    <section class="table-felt" id="table-felt">
-      <div class="table-watermark">UNO ROLE • MRFARID</div>
+    <div class="table-felt" id="table-felt">
+      <div class="table-watermark">UNO ROLE</div>
 
       <div class="seat-top" id="seat-top"></div>
       <div class="seat-left" id="seat-left"></div>
+      <div class="seat-right" id="seat-right"></div>
 
-      <div class="seat-center">
+      <section class="seat-center">
         <div class="stack-banner" id="stack-banner"></div>
-        <div class="center-ring color-red" id="center-ring">
-          <div class="dir-badge" id="dir-badge">↻ Searah Jarum Jam</div>
-          <button class="draw-pile-btn" id="draw-pile-btn" title="Tarik kartu dari deck">
+        <div class="center-ring" id="center-ring">
+          <div class="dir-badge" id="dir-badge">↻ Searah</div>
+          <button class="draw-pile-btn" id="draw-pile-btn" type="button" title="Ambil kartu dari deck">
             <img src="assets/cards/back.png" alt="Deck">
             <span class="deck-count-tag" id="deck-count-tag">0</span>
           </button>
           <div class="discard-pile" id="discard-pile"></div>
-          <div class="active-color-pill red" id="active-color-pill">Merah</div>
+          <div class="active-color-pill" id="active-color-pill">Merah</div>
         </div>
-        <div class="last-log" id="last-log">Memulai permainan...</div>
-      </div>
+        <div class="last-log" id="last-log">Siap bermain...</div>
+      </section>
 
-      <div class="seat-right" id="seat-right"></div>
-
-      <div class="seat-bottom">
+      <section class="seat-bottom">
         <div class="player-controls">
-          <div class="turn-timer-box" id="turn-timer-box" title="Timer Giliran">
-            <svg class="timer-ring" viewBox="0 0 28 28">
-              <circle class="bg" cx="14" cy="14" r="11"></circle>
-              <circle class="fg" id="turn-timer-fg" cx="14" cy="14" r="11"></circle>
+          <div class="turn-timer-box" id="turn-timer-box">
+            <svg class="timer-ring" viewBox="0 0 36 36">
+              <circle class="bg" cx="18" cy="18" r="14"></circle>
+              <circle class="fg" id="turn-timer-fg" cx="18" cy="18" r="14" stroke-dasharray="88" stroke-dashoffset="0"></circle>
             </svg>
-            <span class="timer-num" id="turn-timer-num">25</span>
+            <span class="timer-num" id="turn-timer-num">20</span>
           </div>
-          <span class="hud-pill" id="turn-indicator">GILIRANMU!</span>
-          <span class="hud-pill" id="player-count-pill">Kartumu: 0 / 24</span>
-          <div class="role-dock" id="role-dock"></div>
-          <button class="btn btn-ghost btn-sm" id="btn-sort-hand" title="Rapikan Kartu">⇅ Rapikan</button>
+          <span class="hud-pill gold" id="turn-indicator">Giliranmu</span>
+          <span class="hud-pill" id="player-count-pill">7 Kartu</span>
+          <div class="role-dock" id="role-dock">
+            <img id="role-info-img" src="assets/roles/role_back.png" alt="Role" title="Klik untuk info role">
+            <div class="rd-info"><strong>Role</strong><small>Siap</small></div>
+          </div>
+          <button class="btn btn-brass btn-sm" type="button" id="btn-use-skill">Pakai Skill</button>
+          <button class="btn btn-ghost btn-sm" type="button" id="btn-sort-hand">Rapikan</button>
         </div>
         <div class="player-hand" id="player-hand"></div>
-      </div>
-    </section>
+      </section>
+    </div>
   </main>
 
-  <!-- Choice / Skill Timer Modal -->
-  <div class="modal-backdrop" id="choice-modal">
-    <div class="modal">
-      <div class="modal-head">
-        <h3 id="choice-title">Pilih</h3>
-        <button class="btn btn-ghost btn-sm" id="choice-cancel">Batal</button>
-      </div>
-      <div class="skill-timer-bar-wrap"><div class="skill-timer-bar" id="skill-timer-bar"></div></div>
-      <p id="choice-desc" style="font-size:13.5px;color:var(--muted);margin-bottom:14px;"></p>
-      <div id="choice-body"></div>
-    </div>
-  </div>
-
-  <!-- Game Over Modal -->
-  <div class="modal-backdrop" id="gameover-modal">
+  <!-- Role Switch Modal -->
+  <div class="modal-backdrop" id="role-switch-modal" onclick="if(event.target===this)this.classList.remove('open')">
     <div class="modal wide">
       <div class="modal-head">
-        <h3 id="go-title">Selesai!</h3>
-      </div>
-      <p id="go-sub" style="color:var(--muted);margin-bottom:14px;"></p>
-      <div class="stat-row" id="go-stats"></div>
-      <table class="clean-table" style="margin-bottom:18px;">
-        <thead><tr><th>Rank</th><th>Pemain</th><th>Role</th><th>Kartu</th></tr></thead>
-        <tbody id="go-ranks"></tbody>
-      </table>
-      <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
-        <a href="index.html" class="btn btn-outline">🏠 Kembali ke Lobby</a>
-        <button class="btn btn-gold" id="btn-rematch">🔁 Main Lagi</button>
-      </div>
-    </div>
-  </div>
-
-  
-  <!-- Role Info Modal -->
-  <div class="modal-backdrop" id="role-info-modal">
-    <div class="modal">
-      <div class="modal-head"><h3 id="ri-name">Role</h3><button class="modal-close" id="ri-close">×</button></div>
-      <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;">
-        <img id="ri-img" src="" alt="" style="width:130px;border-radius:10px;border:1px solid var(--border);">
-        <div style="flex:1;min-width:180px;">
-          <div class="hud-pill gold" id="ri-cd" style="margin-bottom:10px;">Cooldown</div>
-          <p id="ri-desc" style="line-height:1.6;color:#d6e6e0;font-size:14px;"></p>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Role Switcher Modal -->
-  <div class="modal-backdrop" id="role-switch-modal">
-    <div class="modal wide">
-      <div class="modal-head">
-        <h3>Ganti Role (Mulai Ulang Match)</h3>
-        <button class="modal-close" onclick="document.getElementById('role-switch-modal').classList.remove('open')">×</button>
+        <h3>Ganti Role & Mulai Ulang</h3>
+        <button class="modal-close" type="button" id="rs-close">×</button>
       </div>
       <div class="role-grid" id="role-switch-grid"></div>
     </div>
   </div>
 
+  <!-- Choice Modal (Color / Target / Ghoust / Guess) -->
+  <div class="modal-backdrop" id="choice-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="choice-title">Pilih Aksi</h3>
+        <button class="modal-close" type="button" id="choice-cancel">×</button>
+      </div>
+      <div class="skill-timer-bar-wrap"><div class="skill-timer-bar" id="skill-timer-bar"></div></div>
+      <p id="choice-desc" style="font-size:13px;color:var(--ivory-dim);margin-bottom:12px"></p>
+      <div id="choice-body"></div>
+    </div>
+  </div>
+
+  <!-- Role Info Modal -->
+  <div class="modal-backdrop" id="role-info-modal" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="ri-name">Info Role</h3>
+        <button class="modal-close" type="button" onclick="document.getElementById('role-info-modal').classList.remove('open')">×</button>
+      </div>
+      <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
+        <img id="ri-img" src="assets/roles/role_back.png" alt="" style="width:118px;border-radius:10px;border:1px solid var(--line-strong)">
+        <div style="flex:1;min-width:180px">
+          <div class="hud-pill gold" id="ri-cd" style="margin-bottom:8px">CD</div>
+          <p id="ri-desc" style="font-size:13.5px;line-height:1.56;color:var(--ivory-dim)"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div class="modal-backdrop" id="gameover-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="go-title">Match Selesai</h3>
+      </div>
+      <p id="go-sub" style="font-size:13px;color:var(--ivory-dim);margin-bottom:12px"></p>
+      <div id="go-ranks"></div>
+      <div id="go-stats" style="margin-top:10px"></div>
+      <div style="display:flex;gap:8px;margin-top:16px">
+        <button class="btn btn-brass" type="button" id="go-restart" style="flex:1">Main Lagi</button>
+        <a class="btn btn-outline" href="index.html">Lobby</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-game MP Chat Drawer -->
+  <div class="mp-chat-drawer" id="mp-chat-drawer">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong style="font-family:var(--font-display);font-size:13px">Chat Room</strong>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="document.getElementById('mp-chat-drawer').classList.remove('open')">Tutup</button>
+    </div>
+    <div class="chat-log" id="ig-chat-log" style="max-height:150px"></div>
+    <form class="chat-form" id="ig-chat-form">
+      <input id="ig-chat-input" maxlength="160" placeholder="Pesan...">
+      <button class="btn btn-brass btn-sm" type="submit">Kirim</button>
+    </form>
+  </div>
 
   <div class="fx-overlay" id="fx-overlay"></div>
   <div class="action-callout" id="action-callout"><strong></strong><span></span></div>
-  <div class="toast-container" id="toast-container"></div>
   <canvas id="confetti-canvas"></canvas>
+  <div class="toast-container" id="toast-container"></div>
 
+  <script src="js/config.js"></script>
+  <script src="js/rank.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/backend.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/roles.js"></script>
   <script src="js/deck.js"></script>
