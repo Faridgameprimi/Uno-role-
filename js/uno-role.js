@@ -1,0 +1,65 @@
+/* Controller for uno-role.html */
+document.addEventListener("DOMContentLoaded", () => {
+  const game = UnoEngine.createGame("uno_role");
+
+  const sfxBtn = document.getElementById("btn-toggle-sfx");
+  const musBtn = document.getElementById("btn-toggle-music");
+
+  function syncAudioButtons() {
+    const s = UnoStorage.getSettings();
+    if (sfxBtn) sfxBtn.textContent = s.sfxEnabled ? "🔊 SFX" : "🔇 SFX";
+    if (musBtn) musBtn.textContent = s.musicEnabled ? "🎵 Musik" : "🎵 Off";
+  }
+  if (sfxBtn) sfxBtn.onclick = () => {
+    const s = UnoStorage.getSettings();
+    UnoStorage.saveSettings({ sfxEnabled: !s.sfxEnabled });
+    UnoAudio.refreshSettings(); syncAudioButtons();
+  };
+  if (musBtn) musBtn.onclick = () => {
+    const s = UnoStorage.getSettings();
+    UnoStorage.saveSettings({ musicEnabled: !s.musicEnabled });
+    UnoAudio.unlock(); UnoAudio.refreshSettings(); syncAudioButtons();
+  };
+
+  // In-game Role Switcher Modal
+  const switchBtn = document.getElementById("btn-pick-role-ingame");
+  const switchModal = document.getElementById("role-switch-modal");
+  const switchGrid = document.getElementById("role-switch-grid");
+  if (switchBtn && switchModal && switchGrid) {
+    switchBtn.onclick = () => {
+      const wonEver = UnoStorage.hasWonEver();
+      const curRole = UnoStorage.getSettings().selectedRole;
+      switchGrid.innerHTML = UnoRoles.ROLES.map(r => {
+        const locked = r.requiresWin && !wonEver;
+        return `<div class="role-tile ${curRole === r.id ? "selected" : ""} ${locked ? "locked" : ""}" data-rid="${r.id}">
+          ${locked ? `<span class="lock-badge">🔒 Win 1x</span>` : ""}
+          <img src="${r.image}" alt="${r.name}">
+          <div class="rt-name"><strong>${r.name}</strong><span class="rt-cd">${r.cdLabel}</span></div>
+          <p>${r.short}</p>
+        </div>`;
+      }).join("");
+      switchGrid.querySelectorAll("[data-rid]").forEach(tile => {
+        tile.onclick = () => {
+          UnoStorage.saveSettings({ selectedRole: tile.dataset.rid });
+          switchModal.classList.remove("open");
+          location.reload();
+        };
+      });
+      switchModal.classList.add("open");
+    };
+  }
+
+  document.getElementById("btn-rematch")?.addEventListener("click", () => {
+    document.getElementById("gameover-modal").classList.remove("open");
+    game.start();
+  });
+  document.getElementById("btn-restart-top")?.addEventListener("click", () => {
+    if (confirm("Ulang permainan dari awal?")) game.start();
+  });
+  document.getElementById("ri-close")?.addEventListener("click", () => {
+    document.getElementById("role-info-modal").classList.remove("open");
+  });
+
+  syncAudioButtons();
+  game.start();
+});
