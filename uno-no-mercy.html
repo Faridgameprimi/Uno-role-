@@ -10,7 +10,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <link rel="stylesheet" href="css/style.css?v=liquid-glass-2-20261217">
   <link rel="stylesheet" href="css/cards.css?v=liquid-glass-2-20261217">
-  <link rel="stylesheet" href="css/table.css?v=portrait-dock-20261218">
+  <link rel="stylesheet" href="css/table.css?v=controls-outside-table-20261218">
   <link rel="stylesheet" href="css/social-admin.css?v=1">
 </head>
 <body class="table-body">
@@ -34,9 +34,6 @@
     <div class="table-felt" id="table-felt">
       <div class="table-watermark">NO MERCY</div>
 
-      <div class="seat-top" id="seat-top"></div>
-      <div class="seat-left" id="seat-left"></div>
-      <div class="seat-right" id="seat-right"></div>
 
       <section class="seat-center">
         <div class="stack-banner" id="stack-banner"></div>
@@ -52,7 +49,8 @@
         <div class="last-log" id="last-log">Siap bermain...</div>
       </section>
 
-      <section class="seat-bottom">
+    </div>
+    <section class="seat-bottom">
         <div class="player-controls">
           <div class="turn-timer-box" id="turn-timer-box">
             <svg class="timer-ring" viewBox="0 0 36 36">
@@ -71,7 +69,11 @@
           <button class="btn btn-ghost btn-sm" type="button" id="btn-sort-hand">Rapikan</button>
         </div>
         <div class="player-hand" id="player-hand"></div>
-      </section>
+    </section>
+    <div class="player-seats-layer" aria-label="Posisi pemain">
+      <div class="seat-top" id="seat-top"></div>
+      <div class="seat-left" id="seat-left"></div>
+      <div class="seat-right" id="seat-right"></div>
     </div>
   </main>
 

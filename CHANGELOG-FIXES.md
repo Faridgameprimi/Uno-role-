@@ -40,3 +40,11 @@
 - Added a visible outgoing-request list and proper error handling/refresh behavior for friend actions.
 - Re-run `supabase/migration-v3-features.sql` in Supabase SQL Editor to add the safe retry policy for declined requests.
 - Validation: all JavaScript files pass `node --check`; CSS brace counts match; ZIP integrity test passes. Live Supabase/browser multiplayer testing remains required after deployment.
+
+
+## 2026-12-18 — Controls no longer cover the table
+- Moved the player hand and action controls outside the oval felt in UNO Role and UNO No Mercy.
+- The oval table now contains only the central play area and cards.
+- Mobile portrait and desktop layouts place the hand and controls in a dedicated area below the table.
+- Reduced control-panel opacity and blur so it cannot visually obscure cards.
+- Moved opponent nameplates into a separate layer outside the table surface.
