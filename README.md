@@ -1,21 +1,32 @@
 # UNO Role (By Mrfarid) — Multiplayer & Ranked Edition
 
 Game kartu web **UNO Role** (terinspirasi **UNO Show 'em No Mercy**) dengan:
-- **Multiplayer Online + Room Code** (6 karakter + invite link `?room=KODE` + public rooms + waiting room + chat)
-- **Register & Login asli berbasis PostgreSQL** (Supabase Auth bcrypt + RLS + anti-cheat trigger)
-- **Sistem Level/XP**, **Ranked PvP Elo**, dan **Solo Elo** terpisah (tier Bronze → Legend)
-- **Auto-Rapikan kartu setiap 1 pusingan** (animasi gelombang + SFX shuffle)
-- **Soundtrack & SFX Web Audio baru** (Dynamics Compressor, Reverb, 3 track adaptif)
-- **UI Underground Card Club** editorial & responsif Desktop + Mobile
+- **Multiplayer realtime + Room Code**: room publik/privat, invite link, waiting room, chat, penyegerakan giliran dan state match.
+- **Pilihan role setiap pemain** di waiting room UNO Role; role yang sama tidak boleh dipilih oleh dua pemain serentak melalui UI.
+- **Register & Login** berbasis Supabase Auth + PostgreSQL + RLS.
+- **Sistem Level/XP**, **Ranked PvP Elo**, dan **Solo Elo** terpisah.
+- **Solo vs bot**, UNO No Mercy, 15 role, skill, timer, rewind, Mercy Rule, soundtrack dan SFX.
+- **UI responsif** untuk Desktop dan Mobile.
+
+## Cara main multiplayer
+1. Buka **Multiplayer**, buat room atau masukkan kode room.
+2. Dalam waiting room UNO Role, setiap pemain pilih role sendiri daripada kad seat masing-masing.
+3. Selepas pilih role, tekan **Saya Siap**. Host hanya boleh mula apabila cukup pemain dan semua pemain sudah siap.
+4. Host menjadi pengawal state match (deck, giliran, timer dan kesan kad). Pemain lain menghantar aksi dan menerima state terkini melalui room channel.
+5. Semasa match, chat masih tersedia melalui butang **Chat** di HUD.
+
+**Nota sambungan:** Host perlu kekal membuka halaman match sepanjang permainan kerana state autoritatif berjalan pada tab host. Pemain lain boleh meminta sync semula apabila channel mereka tersambung kembali selagi host masih aktif. Jika host menutup tab atau kehilangan sambungan sepenuhnya, match tidak mempunyai server-side failover.
 
 ## Setup GitHub → Supabase → Netlify
-1. Buat project gratis di [supabase.com](https://supabase.com), buka **SQL Editor → New query**, jalankan `supabase/schema.sql`.
-2. Di Supabase **Authentication → Providers → Email**, matikan **Confirm email** agar akun baru langsung bisa login.
-3. Push folder `uno-role-by-mrfarid/` ke repository GitHub baru.
-4. Import repo di [netlify.com](https://app.netlify.com) (build command kosong, otomatis baca `netlify.toml`).
+1. Buat project di [supabase.com](https://supabase.com), buka **SQL Editor → New query**, jalankan `supabase/schema.sql` (untuk project baharu).
+2. Di Supabase **Authentication → Providers → Email**, matikan **Confirm email** jika mahu akaun baru terus boleh login.
+3. Push folder projek ini ke repository GitHub.
+4. Import repo di [netlify.com](https://app.netlify.com) (build command kosong; konfigurasi `netlify.toml` digunakan).
 5. Tambahkan Environment Variables di Netlify:
    - `SUPABASE_URL` = Project URL Supabase
    - `SUPABASE_ANON_KEY` = anon public key Supabase (bukan `service_role`)
-6. Trigger Redeploy — selesai!
+6. Trigger Redeploy.
 
-> Tanpa setup Supabase pun game tetap bisa dimainkan dalam **Mode Lokal** (termasuk uji multiplayer antar 2 tab browser di perangkat yang sama via BroadcastChannel). Alternatif cepat untuk GitHub Pages: isi `js/config.js` atau klik tombol **DB** di navbar.
+**Database:** patch multiplayer ini menggunakan struktur `rooms` dan `room_players` sedia ada. Tiada migrasi tambahan diperlukan jika `supabase/schema.sql` asal projek ini sudah digunakan.
+
+> Tanpa setup Supabase, projek masih mempunyai Mode Lokal termasuk BroadcastChannel untuk ujian dua tab pada peranti yang sama. Untuk GitHub Pages, isi `js/config.js` atau gunakan tetapan DB dalam navbar.
