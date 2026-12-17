@@ -13,9 +13,10 @@ window.UnoRank = (function () {
   ];
 
   const AVATAR_CHOICES = [
-    'role:hacker', 'role:wizard', 'role:knight', 'role:mafia',
-    'role:angel', 'role:devil', 'role:cop', 'role:mayor',
-    'role:gambler', 'role:reaper', 'role:shadow', 'role:phoenix',
+    'role:hacker', 'role:shield', 'role:nezam', 'role:mayor', 'role:ghoust',
+    'role:spammer', 'role:rewind', 'role:andiko', 'role:whitejack',
+    'role:blackjack', 'role:purplejack', 'role:bounty', 'role:time_assasin',
+    'role:phamtom', 'role:joker',
     '♠', '♥', '♦', '♣', '★', '◆'
   ];
 
@@ -82,7 +83,9 @@ window.UnoRank = (function () {
     const a = String(avatar || 'role:hacker');
     if (a.startsWith('role:')) {
       const id = a.slice(5);
-      const map = { ghoust: 'ghost.png' };
+      const allowed = new Set(AVATAR_CHOICES.filter(x => x.startsWith('role:')).map(x => x.slice(5)));
+      if (!allowed.has(id)) return null;
+      const map = { ghoust: 'ghoust.png' };
       return 'assets/roles/' + (map[id] || (id + '.png'));
     }
     return null;

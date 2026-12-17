@@ -208,8 +208,8 @@
       isRoleMode,
       difficulty: settings.difficulty || "normal",
       startCards: Number(settings.startCards) || 7,
-      mercyLimit: Number(settings.mercyLimit) || 24,
-      turnTimerMax: Number(settings.turnTimer || settings.turnSeconds) || 25,
+      mercyLimit: Number(settings.mercyLimit) || 25,
+      turnTimerMax: Number(settings.turnTimer || settings.turnSeconds) || 20,
       skillTimerMax: Number(settings.skillTimer) || 15,
       botCount: Math.max(1, Math.min(3, Number(settings.botCount) || 3)),
       drawUntilPlayable: settings.drawUntilPlayable !== false,
@@ -287,11 +287,7 @@
 
     function initPlayers() {
       state.players = [];
-      const savedRole = isRoleMode
-        ? (settings.selectedRole === "random"
-            ? randomRole(UnoStorage.hasWonEver() ? [] : ["ghoust"])
-            : getRole(settings.selectedRole || "hacker"))
-        : null;
+      const savedRole = isRoleMode ? (settings.selectedRole === "random" ? randomRole([]) : getRole(settings.selectedRole || "hacker")) : null;
       const humanRoleId = isRoleMode
         ? (savedRole.requiresWin && !UnoStorage.hasWonEver() ? "hacker" : savedRole.id)
         : null;
@@ -346,7 +342,7 @@
       const box = el("turn-timer-box");
       if (num) num.textContent = Math.max(0, state.turnLeft);
       if (fg) {
-        const circ = 2 * Math.PI * 11;
+        const circ = 2 * Math.PI * Number(fg.getAttribute("r") || 14);
         const pct = Math.max(0, state.turnLeft / state.turnTimerMax);
         fg.setAttribute("stroke-dasharray", circ.toFixed(1));
         fg.setAttribute("stroke-dashoffset", (circ * (1 - pct)).toFixed(1));
@@ -408,6 +404,7 @@
       if (legal.length) {
         const chosen = legal[0];
         const autoColor = chosen.color === "wild" ? AI.pickMostFrequentColor(me.hand) : chosen.color;
+        if (String(chosen.value) === '7') { await playCard(0, chosen.uid, autoColor, true); return; }
         await playCard(0, chosen.uid, autoColor, true);
       } else {
         await humanDrawAction(true);
@@ -532,6 +529,7 @@
       for (const p of state.players) {
         if (!p.eliminated && p.hand.length >= state.mercyLimit) {
           p.eliminated = true;
+          if (state.bountyTargetId === p.id || state.bountyOwnerId === p.id) { state.bountyTargetId = null; state.bountyOwnerId = null; }
           flashFX("flash-danger", true);
           UnoAudio.play("gimmick");
           // Put their cards back into draw reserve
@@ -622,7 +620,8 @@
       UnoAudio.play(won ? "win" : "lose");
       if (won) launchConfetti(4800);
 
-      const handoff = UnoStorage.getMpHandoff();
+      const hasRoomParam = new URLSearchParams(location.search).has('room');
+      const handoff = hasRoomParam ? UnoStorage.getMpHandoff() : null;
       const matchType = handoff ? (handoff.isRanked ? "pvp_ranked" : "pvp_casual") : "solo";
       const placement = [...state.players].sort((a, b) => {
         if (winner && a.id === winner.id) return -1;
@@ -633,7 +632,7 @@
       const oppElos = handoff && Array.isArray(handoff.players)
         ? handoff.players.filter(p => p.client_id !== UnoStorage.getClientId()).map(p => p.elo || 1000)
         : [];
-      const saved = UnoStorage.getLocalProfile();
+      const saved = UnoStorage.getCurrentUser ? UnoStorage.getCurrentUser() : UnoStorage.getLocalProfile();
       if (window.UnoBackend && typeof window.UnoBackend.recordMatchResult === "function") {
         window.UnoBackend.recordMatchResult({
           mode: state.mode,
@@ -659,10 +658,14 @@
             const dSign = (res.elo_delta || 0) >= 0 ? "+" : "";
             const tier = window.UnoRank ? window.UnoRank.getTier(eloVal) : { name: "Bronze", color: "#DFA84B" };
             const lvBadge = res.leveled_up ? ` • NAIK LV ${res.new_level}!` : "";
+            const oldBar = statsBox.parentNode.querySelector('.elo-result-bar'); if (oldBar) oldBar.remove();
             const elBar = document.createElement("div");
+            elBar.className = 'elo-result-bar';
             elBar.style.cssText = "margin-top:10px;padding:10px 12px;border-radius:9px;background:rgba(223,168,75,0.12);border:1px solid rgba(223,168,75,0.34);font-family:var(--font-mono);font-size:12px;text-align:center;";
             elBar.innerHTML = `<strong style="color:${tier.color}">${tier.name}</strong> · ${eloTag} ${eloVal} (${matchType === "pvp_casual" ? "±0" : dSign + (res.elo_delta || 0)}) · <span style="color:var(--brass-bright)">+${res.xp_gained || 0} XP</span>${lvBadge}`;
             statsBox.after(elBar);
+            const winsNode = statsBox.querySelector('.stat-row:last-child strong');
+            if (winsNode && res.profile.wins !== undefined) winsNode.textContent = String(res.profile.wins);
           }
         }).catch(() => {});
       }
@@ -683,18 +686,18 @@
         return a.hand.length - b.hand.length;
       }).map((p, i) => `<tr>
         <td>#${i + 1}</td>
-        <td>${p.avatar} ${p.name}</td>
+        <td>${window.UnoRank.renderAvatarInner(p.avatar, p.name)} ${window.UnoRank.escapeHtml(p.name)}</td>
         <td>${state.isRoleMode && p.roleId ? getRole(p.roleId).name : "-"}</td>
         <td>${p.eliminated ? '<span class="badge-lose">KO</span>' : p.hand.length + ' kartu'}</td>
       </tr>`).join("");
 
       el("go-stats").innerHTML = `
-        <div class="stat-box"><strong>${durationSec}s</strong><span>Durasi</span></div>
-        <div class="stat-box"><strong>${state.roundNumber}</strong><span>Pusingan</span></div>
-        <div class="stat-box"><strong>${human.hand.length}</strong><span>Sisa Kartu</span></div>
-        <div class="stat-box"><strong>${UnoStorage.getCurrentUser()?.wins ?? saved?.wins ?? 0}</strong><span>Total Menang</span></div>
+        <div class="stat-box stat-row"><strong>${durationSec}s</strong><span>Durasi</span></div>
+        <div class="stat-box stat-row"><strong>${state.roundNumber}</strong><span>Pusingan</span></div>
+        <div class="stat-box stat-row"><strong>${human.hand.length}</strong><span>Sisa Kartu</span></div>
+        <div class="stat-box stat-row"><strong>${Number(saved?.wins || saved?.stats?.wins || 0)}</strong><span>Total Menang</span></div>
       `;
-      el("go-ranks").innerHTML = rankRows;
+      el("go-ranks").innerHTML = `<table><tbody>${rankRows}</tbody></table>`;
       ov.classList.add("open");
     }
 
@@ -902,6 +905,7 @@
 
       // If wild card and human hasn't picked color yet
       if (card.color === "wild" && !chosenColor && !isHackerBypass) {
+        state.busy = true; // lock input while color choice is pending
         if (!p.isBot) {
           stopTurnTimer();
           const col = await promptColor(card.value === "wild_roulette" ? "🎡 Roulette — Pilih Warna" : "Pilih Warna Wild", false, false);
@@ -936,6 +940,7 @@
         state.hackerFreeTurn = false;
         state.pendingDraw = 0;
         state.pendingMinValue = 0;
+        state.lastAttackerIdx = null;
         setLog(`💻 HACKER! ${p.name} letak ${cardLabel(card)} (gimmick nonaktif).`);
       } else {
         const dv = drawValueOf(card);
@@ -997,7 +1002,7 @@
           // Swap hands with chosen player
           let targetId = null;
           if (!p.isBot) {
-            targetId = await promptTarget("7 • Swap Hands", "Pilih pemain untuk bertukar seluruh kartumu:", null, false);
+            targetId = fromTimeout ? (AI.pickTarget(p, state, state.difficulty, false)?.id ?? null) : await promptTarget("7 • Swap Hands", "Pilih pemain untuk bertukar seluruh kartumu:", null, false);
           } else {
             const t = AI.pickTarget(p, state, state.difficulty, false);
             targetId = t ? t.id : null;
@@ -1182,8 +1187,9 @@
           break;
         }
         case "spammer": {
+          if (state.pendingDraw > 0) { if (isHuman) showToast('Spammer tidak boleh membatalkan stack +kartu.', 'danger'); break; }
           const targetColor = state.topCard?.color === "wild"
-            ? (autoParams?.color || (isHuman ? await promptColor("⚡ Spammer — Pilih Warna Spam", false, true) : AI.pickMostFrequentColor(p.hand)))
+            ? state.activeColor
             : state.activeColor;
           if (!targetColor) break;
           const pack = p.hand.filter(c => c.color === targetColor);
@@ -1244,8 +1250,8 @@
         case "andiko": {
           const targetId = autoParams?.targetId ?? (isHuman ? await promptTarget("🪞 Andiko — Copy Role", "Pilih pemain yang ingin disalin role-nya:") : AI.pickTarget(p, state, state.difficulty, false)?.id);
           if (targetId === null || targetId === undefined) break;
-          const tp = state.players.find(x => x.id === targetId && x.roleId);
-          if (!tp) break;
+          const tp = state.players.find(x => x.id === targetId && x.roleId && x.id !== p.id && x.roleId !== 'andiko');
+          if (!tp) { if (isHuman) showToast('Andiko tidak boleh menyalin sesama Andiko atau dirinya sendiri.', 'danger'); break; }
           p.roleId = tp.roleId;
           p.andikoCopied = true;
           p.ghoustUnlocked = p.ghoustUnlocked || tp.ghoustUnlocked;
@@ -1360,12 +1366,12 @@
       if (!bot || !bot.isBot || bot.eliminated) return;
 
       state.botTimeout = setTimeout(async () => {
-        if (state.gameOver || state.turnIndex !== bot.id || bot.eliminated) return;
+        if (state.gameOver || state.players[state.turnIndex] !== bot || bot.eliminated) return;
 
         // Consider using role skill first
         if (state.isRoleMode && AI.shouldUseSkill(bot, state, state.difficulty)) {
           await activateSkill(bot.id);
-          if (state.gameOver || state.turnIndex !== bot.id) return;
+          if (state.gameOver || state.players[state.turnIndex] !== bot) return;
           await sleep(480);
         }
 
@@ -1562,6 +1568,19 @@
 
     /* ---------------- START MATCH ---------------- */
     async function start() {
+      const requestedRoom = new URLSearchParams(location.search).get('room');
+      if (requestedRoom) {
+        // Fail closed: never present an unsynchronised local bot match as online PvP.
+        const handoff = UnoStorage.getMpHandoff();
+        if (!handoff || String(handoff.roomCode || '').toUpperCase() !== requestedRoom.toUpperCase()) {
+          showToast('Data sesi multiplayer tidak valid. Kembali ke lobby dan gabung semula.', 'danger');
+        } else {
+          showToast('Room dikenal pasti, tetapi sinkronisasi host belum aktif. Match lokal tidak akan dimulakan.', 'danger');
+        }
+        setLog('Multiplayer belum disinkronkan — match lokal dinonaktifkan untuk mencegah hasil PvP palsu.');
+        renderAll();
+        return;
+      }
       state.busy = true;
       state.gameOver = false;
       state.startedAt = Date.now();
@@ -1621,6 +1640,23 @@
       startTurnTimer();
     }
 
+    function startNewGame(roleId) {
+      if (roleId) {
+        settings.selectedRole = roleId;
+        UnoStorage.saveSettings({ selectedRole: roleId });
+      }
+      stopTurnTimer();
+      stopSkillTimer();
+      clearTimeout(state.botTimeout);
+      state.busy = false;
+      state.gameOver = false;
+      const overlay = el("gameover-modal");
+      if (overlay) overlay.classList.remove("open");
+      const oldBar = el("go-stats")?.parentNode?.querySelector('.elo-result-bar');
+      if (oldBar) oldBar.remove();
+      return start();
+    }
+
     // Bind static controls
     const drawBtn = el("draw-pile-btn");
     if (drawBtn) drawBtn.onclick = () => humanDrawAction(false);
@@ -1640,20 +1676,7 @@
       renderAll();
     };
 
-    function startNewGame(roleId) {
-      stopTurnTimer();
-      stopSkillTimer();
-      clearTimeout(state.botTimeout);
-      state.pendingSkillResolver = null;
-      if (roleId) settings.selectedRole = roleId;
-      const modal = el("gameover-modal");
-      if (modal) modal.classList.remove("open");
-      const choiceModal = el("choice-modal");
-      if (choiceModal) choiceModal.classList.remove("open");
-      return start();
-    }
-
-    return { start, startNewGame, state, showRoleInfo };
+    return { start, startNewGame, state, showRoleInfo, localPlayerIndex: 0 };
   }
 
   window.UnoEngine = { createGame, showToast, showCallout };

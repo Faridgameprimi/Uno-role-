@@ -11,6 +11,7 @@ window.UnoBackend = (function () {
   let authListeners = [];
 
   const LOCAL_ROOMS_KEY = 'uno_role_local_rooms_v1';
+  const roomChannels = new Map();
 
   function notifyAuth() {
     authListeners.forEach(fn => { try { fn(getState()); } catch (_) {} });
@@ -260,7 +261,9 @@ window.UnoBackend = (function () {
     }
     const code = genRoomCode();
     const { profile, user } = getState();
+    const now = new Date().toISOString();
     const roomObj = {
+      created_at: now, updated_at: now,
       code,
       host_client_id: window.UnoStorage.getClientId(),
       host_user_id: user?.id || null,
@@ -343,7 +346,7 @@ window.UnoBackend = (function () {
           display_name: me.display_name, avatar: me.avatar, level: me.level, elo: me.elo, role_id: me.role_id
         }).eq('room_code', cleanCode).eq('client_id', cid);
       } else {
-        const { error } = await sb.from('room_players').insert(Object.assign({ room_code: cleanCode }, me));
+        const { error } = await sb.from('room_players').upsert(Object.assign({ room_code: cleanCode }, me), { onConflict: 'room_code,client_id' });
         if (error) return { ok: false, msg: error.message };
       }
       const next = await getRoomSnapshot(cleanCode);
@@ -383,6 +386,7 @@ window.UnoBackend = (function () {
     const all = readLocalRooms();
     if (all[cleanCode]) {
       all[cleanCode].room.status = status;
+      all[cleanCode].room.updated_at = new Date().toISOString();
       writeLocalRooms(all);
     }
   }
@@ -395,14 +399,28 @@ window.UnoBackend = (function () {
       const snap = await getRoomSnapshot(cleanCode);
       if (snap && snap.players.length === 0) {
         await sb.from('rooms').delete().eq('code', cleanCode);
+      } else if (snap && snap.room.host_client_id === cid && snap.players.length) {
+        const nextHost = [...snap.players].sort((a,b) => (a.seat_index || 0) - (b.seat_index || 0))[0];
+        await sb.from('rooms').update({ host_client_id: nextHost.client_id, host_user_id: nextHost.user_id || null, host_name: nextHost.display_name || 'Host', updated_at: new Date().toISOString() }).eq('code', cleanCode);
+        await sb.from('room_players').update({ is_host: true, is_ready: true }).eq('room_code', cleanCode).eq('client_id', nextHost.client_id);
       }
       return;
     }
     const all = readLocalRooms();
     const entry = all[cleanCode];
     if (!entry) return;
+    const wasHost = entry.room.host_client_id === cid;
     entry.players = entry.players.filter(x => x.client_id !== cid);
     entry.room.player_count = entry.players.length;
+    entry.room.updated_at = new Date().toISOString();
+    if (wasHost && entry.players.length) {
+      entry.players.sort((a,b) => (a.seat_index || 0) - (b.seat_index || 0));
+      const nextHost = entry.players[0];
+      entry.room.host_client_id = nextHost.client_id;
+      entry.room.host_user_id = nextHost.user_id || null;
+      entry.room.host_name = nextHost.display_name || 'Host';
+      nextHost.is_host = true; nextHost.is_ready = true;
+    }
     if (entry.players.length === 0) delete all[cleanCode];
     writeLocalRooms(all);
   }
@@ -411,41 +429,55 @@ window.UnoBackend = (function () {
   function openRoomChannel(code, handlers) {
     const cleanCode = String(code || '').trim().toUpperCase();
     const h = handlers || {};
-
+    let entry = roomChannels.get(cleanCode);
+    if (entry) {
+      entry.handlers.add(h);
+      return entry.api;
+    }
+    const handlersSet = new Set([h]);
+    const dispatch = (method, value) => handlersSet.forEach(x => { try { if (typeof x[method] === 'function') x[method](value); } catch (e) { console.warn(e); } });
+    let transport, pending = [], subscribed = false;
     if (mode === 'supabase' && sb) {
       const ch = sb.channel('uno_room_' + cleanCode, { config: { broadcast: { self: false } } });
-      ch.on('broadcast', { event: 'msg' }, ({ payload }) => {
-        if (h.onEvent) h.onEvent(payload);
+      ch.on('broadcast', { event: 'msg' }, ({ payload }) => dispatch('onEvent', payload));
+      ch.on('postgres_changes', { event: '*', schema: 'public', table: 'room_players', filter: `room_code=eq.${cleanCode}` }, () => dispatch('onRoomChange'));
+      ch.on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `code=eq.${cleanCode}` }, () => dispatch('onRoomChange'));
+      ch.subscribe(status => {
+        if (status === 'SUBSCRIBED') {
+          subscribed = true;
+          while (pending.length) ch.send({ type: 'broadcast', event: 'msg', payload: pending.shift() });
+          dispatch('onReady');
+        }
       });
-      ch.on('postgres_changes', { event: '*', schema: 'public', table: 'room_players', filter: `room_code=eq.${cleanCode}` }, () => {
-        if (h.onRoomChange) h.onRoomChange();
-      });
-      ch.on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `code=eq.${cleanCode}` }, () => {
-        if (h.onRoomChange) h.onRoomChange();
-      });
-      ch.subscribe((status) => { if (status === 'SUBSCRIBED' && h.onReady) h.onReady(); });
-      return {
-        send(payload) { ch.send({ type: 'broadcast', event: 'msg', payload }); },
-        close() { try { sb.removeChannel(ch); } catch (_) {} }
+      transport = { send(payload) { if (subscribed) ch.send({ type: 'broadcast', event: 'msg', payload }); else pending.push(payload); }, close() { try { sb.removeChannel(ch); } catch (_) {} } };
+    } else {
+      const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('uno_local_' + cleanCode) : null;
+      if (bc) bc.onmessage = ev => {
+        const msg = ev.data; if (!msg) return;
+        if (msg.type === '__room_change') dispatch('onRoomChange'); else dispatch('onEvent', msg);
       };
+      setTimeout(() => dispatch('onReady'), 30);
+      transport = { send(payload) { if (bc) bc.postMessage(payload); }, notifyRoomChange() { if (bc) bc.postMessage({ type: '__room_change' }); }, close() { if (bc) try { bc.close(); } catch (_) {} } };
     }
-
-    // Fallback: BroadcastChannel (uji multiplayer 2 tab browser lokal tanpa server)
-    const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('uno_local_' + cleanCode) : null;
-    if (bc) {
-      bc.onmessage = (ev) => {
-        const msg = ev.data;
-        if (!msg) return;
-        if (msg.type === '__room_change') { if (h.onRoomChange) h.onRoomChange(); }
-        else if (h.onEvent) h.onEvent(msg);
-      };
-    }
-    setTimeout(() => { if (h.onReady) h.onReady(); }, 30);
-    return {
-      send(payload) { if (bc) bc.postMessage(payload); },
-      notifyRoomChange() { if (bc) bc.postMessage({ type: '__room_change' }); },
-      close() { if (bc) try { bc.close(); } catch (_) {} }
+    const api = {
+      send(payload) { transport.send(payload); },
+      notifyRoomChange() { if (transport.notifyRoomChange) transport.notifyRoomChange(); else transport.send({ type: '__room_change' }); },
+      addHandler(handler) { handlersSet.add(handler || {}); },
+      close() { handlersSet.delete(h); if (handlersSet.size === 0) { transport.close(); roomChannels.delete(cleanCode); } }
     };
+    entry = { handlers: handlersSet, api };
+    roomChannels.set(cleanCode, entry);
+    return api;
+  }
+
+  function getSharedRoomChannel(code) {
+    const entry = roomChannels.get(String(code || '').trim().toUpperCase());
+    return entry ? entry.api : null;
+  }
+  function onRoomEvent(code, handler) {
+    const ch = getSharedRoomChannel(code);
+    if (ch) ch.addHandler(handler);
+    return ch;
   }
 
   return {
@@ -453,6 +485,6 @@ window.UnoBackend = (function () {
     register, login, logout, updateProfile,
     recordMatchResult, fetchMatchHistory, fetchLeaderboard,
     createRoom, listPublicRooms, getRoomSnapshot, joinRoom,
-    updateRoomPlayer, updateRoomStatus, leaveRoom, openRoomChannel
+    updateRoomPlayer, updateRoomStatus, leaveRoom, openRoomChannel, getSharedRoomChannel, onRoomEvent
   };
 })();

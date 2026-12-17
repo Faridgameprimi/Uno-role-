@@ -97,6 +97,13 @@ window.UnoAudio = (function () {
       case 'tick':    tone(940, 0.04, 'sine', 0.09); break;
       case 'join':    tone(523, 0.12, 'sine', 0.14, null, 0, true); tone(659, 0.16, 'sine', 0.14, null, 0.08, true); break;
       case 'chat':    tone(698, 0.08, 'sine', 0.09, 880); break;
+      case 'error':   tone(210, 0.12, 'square', 0.12, 95); break;
+      case 'urgent':  tone(880, 0.07, 'square', 0.11, 660); break;
+      case 'deal':    noise(0.045, 0.10, 2600, 0.8); tone(440, 0.055, 'triangle', 0.08, 520); break;
+      case 'place':   tone(360, 0.07, 'triangle', 0.13, 220); break;
+      case 'burn':    noise(0.22, 0.18, 720, 0.6, 0, 'lowpass'); break;
+      case 'lock':    tone(260, 0.12, 'square', 0.12, 520); tone(520, 0.16, 'sine', 0.10, 780, 0.08); break;
+      case 'gimmick': tone(420, 0.11, 'sawtooth', 0.13, 180); noise(0.12, 0.12, 1300, 0.8); break;
       case 'ko':      tone(190, 0.48, 'sawtooth', 0.22, 48); noise(0.32, 0.24, 520, 0.5, 0, 'lowpass'); break;
       default: break;
     }
@@ -225,11 +232,17 @@ window.UnoAudio = (function () {
   };
   A.refreshSettings = function () {
     const st = window.UnoStorage.getAudio();
+    state = st;
+    if (sfxGain) sfxGain.gain.value = (!st.muted && st.sfx) ? 0.92 : 0;
+    if (master) master.gain.value = st.muted ? 0 : (st.volume ?? 0.42);
+    if (bgmGain) bgmGain.gain.value = (!st.muted && st.bgm) ? 0.28 : 0;
     if (st.muted || !st.bgm) A.stopBgm();
     else A.startBgm();
   };
   A.toggleSfx = function () {
     const st = window.UnoStorage.getAudio();
-    window.UnoStorage.saveAudio({ sfx: !st.sfx });
+    const next = window.UnoStorage.saveAudio({ sfx: !st.sfx });
+    state = next;
+    if (sfxGain) sfxGain.gain.value = (!next.muted && next.sfx) ? 0.92 : 0;
   };
 })();

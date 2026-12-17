@@ -241,7 +241,16 @@ window.UnoAuthUI = (function () {
     };
 
     qs('db-save').onclick = async () => {
-      window.UnoConfig.setOverride(qs('db-url').value, qs('db-key').value);
+      const rawUrl = qs('db-url').value.trim();
+      const rawKey = qs('db-key').value.trim();
+      let parsed;
+      try { parsed = new URL(rawUrl); } catch (_) {}
+      if (!rawUrl || !parsed || !['https:', 'http:'].includes(parsed.protocol) || !parsed.hostname || !rawKey) {
+        qs('db-msg').className = 'form-msg error';
+        qs('db-msg').textContent = 'URL Supabase dan anon key wajib diisi. URL harus berupa alamat http/https yang valid.';
+        return;
+      }
+      window.UnoConfig.setOverride(rawUrl, rawKey);
       qs('db-msg').className = 'form-msg ok';
       qs('db-msg').textContent = 'Tersimpan! Menyambungkan ulang...';
       await window.UnoBackend.reinit();

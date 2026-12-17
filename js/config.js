@@ -35,7 +35,7 @@ window.UnoConfig = (function () {
       return;
     }
     localStorage.setItem(OVERRIDE_KEY, JSON.stringify({
-      supabaseUrl: clean(url).replace(/\/+$/, ''),
+      supabaseUrl: clean(url).replace(/\/+$/, '').replace(/\/rest\/v1$/i, ''),
       supabaseAnonKey: clean(anonKey)
     }));
     cached = null;
@@ -53,7 +53,7 @@ window.UnoConfig = (function () {
           const data = await res.json();
           if (clean(data.supabaseUrl) && clean(data.supabaseAnonKey)) {
             cached = {
-              supabaseUrl: clean(data.supabaseUrl).replace(/\/+$/, ''),
+              supabaseUrl: clean(data.supabaseUrl).replace(/\/+$/, '').replace(/\/rest\/v1$/i, ''),
               supabaseAnonKey: clean(data.supabaseAnonKey),
               source: data.source || 'netlify-env'
             };
@@ -66,7 +66,7 @@ window.UnoConfig = (function () {
     const fb = window.UNO_CONFIG_FALLBACK || {};
     if (clean(fb.supabaseUrl) && clean(fb.supabaseAnonKey)) {
       cached = {
-        supabaseUrl: clean(fb.supabaseUrl).replace(/\/+$/, ''),
+        supabaseUrl: clean(fb.supabaseUrl).replace(/\/+$/, '').replace(/\/rest\/v1$/i, ''),
         supabaseAnonKey: clean(fb.supabaseAnonKey),
         source: 'inline-fallback'
       };

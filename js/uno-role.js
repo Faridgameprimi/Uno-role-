@@ -33,7 +33,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       UnoRoles.ROLES.forEach(r => {
         const locked = r.requiresWin && !hasWon;
         const d = document.createElement('div');
-        d.className = 'role-tile' + (locked ? ' locked' : '') + (game.state.players[0].roleId === r.id ? ' selected' : '');
+        d.className = 'role-tile' + (locked ? ' locked' : '') + (game.state.players?.[game.localPlayerIndex ?? 0]?.roleId === r.id ? ' selected' : '');
         d.innerHTML = `
           ${locked ? '<span class="lock-badge">WIN 1X</span>' : ''}
           <img src="${r.image}" alt="${r.name}">
@@ -60,40 +60,28 @@ document.addEventListener('DOMContentLoaded', async () => {
   const btnRestart = document.getElementById('btn-restart-top');
   if (btnRestart) btnRestart.onclick = () => game.startNewGame();
 
-  // Multiplayer in-game chat drawer toggle
+  // In-game chat uses the room channel shared by the game controller.
   const handoff = UnoStorage.getMpHandoff();
   const chatBtn = document.getElementById('btn-mp-chat');
   const chatDrawer = document.getElementById('mp-chat-drawer');
-  if (handoff && handoff.roomCode && chatBtn && chatDrawer) {
+  if (handoff?.roomCode && chatBtn && chatDrawer) {
     chatBtn.style.display = '';
-    const ch = UnoBackend.openRoomChannel(handoff.roomCode, {
-      onEvent(ev) {
-        if (ev && ev.type === 'chat') {
-          const log = document.getElementById('ig-chat-log');
-          if (log) {
-            const d = document.createElement('div'); d.className = 'chat-line';
-            d.innerHTML = `<strong>${UnoRank.escapeHtml(ev.sender)}:</strong> ${UnoRank.escapeHtml(ev.text)}`;
-            log.appendChild(d); log.scrollTop = log.scrollHeight;
-            UnoAudio.sfx('chat');
-          }
-        }
-      }
-    });
+    const renderChat = ev => {
+      if (!ev || ev.type !== 'chat') return;
+      const log = document.getElementById('ig-chat-log');
+      if (!log) return;
+      const d = document.createElement('div'); d.className = 'chat-line';
+      d.innerHTML = `<strong>${UnoRank.escapeHtml(ev.sender)}:</strong> ${UnoRank.escapeHtml(ev.text)}`;
+      log.appendChild(d); log.scrollTop = log.scrollHeight; UnoAudio.sfx('chat');
+    };
+    const ch = UnoBackend.openRoomChannel(handoff.roomCode, { onEvent: renderChat });
     chatBtn.onclick = () => chatDrawer.classList.toggle('open');
     const cf = document.getElementById('ig-chat-form');
-    if (cf) cf.onsubmit = (e) => {
-      e.preventDefault();
-      const inp = document.getElementById('ig-chat-input');
+    if (cf) cf.onsubmit = e => {
+      e.preventDefault(); const inp = document.getElementById('ig-chat-input');
       const txt = inp.value.trim(); if (!txt) return;
       const sender = UnoBackend.getState().profile.display_name || 'Pemain';
-      ch.send({ type: 'chat', sender, text: txt });
-      const log = document.getElementById('ig-chat-log');
-      if (log) {
-        const d = document.createElement('div'); d.className = 'chat-line';
-        d.innerHTML = `<strong>${UnoRank.escapeHtml(sender)}:</strong> ${UnoRank.escapeHtml(txt)}`;
-        log.appendChild(d); log.scrollTop = log.scrollHeight;
-      }
-      inp.value = '';
+      ch.send({ type: 'chat', sender, text: txt }); renderChat({ type: 'chat', sender, text: txt }); inp.value = '';
     };
   }
 

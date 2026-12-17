@@ -37,7 +37,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       <div class="room-row">
         <div class="room-row-info">
           <strong>${window.UnoRank.escapeHtml(r.host_name)} · <span class="mono" style="color:var(--brass-bright)">${r.code}</span></strong>
-          <small>${r.mode === 'no_mercy' ? 'No Mercy' : 'UNO Role'} · ${r.is_ranked ? 'RANKED PvP' : 'Casual'} · ${r.player_count || 1}/${r.max_players} pemain</small>
+          <small>${r.mode === 'no_mercy' ? 'No Mercy' : 'UNO Role'} · ${r.is_ranked ? 'RANKED PvP' : 'Casual'} · ${r.player_count ?? 1}/${r.max_players} pemain</small>
         </div>
         <button class="btn btn-brass btn-sm" data-join="${r.code}">Gabung</button>
       </div>
@@ -78,13 +78,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       const p = activePlayers.find(x => x.seat_index === i) || activePlayers[i];
       const div = document.createElement('div');
       if (p) {
-        const tier = window.UnoRank.getTier(p.elo || 1000);
+        const tier = window.UnoRank.getTier(p.elo ?? 1000);
         const rName = window.UnoRoles.getRole(p.role_id).name;
         div.className = 'seat-card filled' + (p.is_ready ? ' ready' : '');
         div.innerHTML = `
           <div class="avatar-badge lg">${window.UnoRank.renderAvatarInner(p.avatar, p.display_name)}</div>
           <strong>${window.UnoRank.escapeHtml(p.display_name)}${p.is_host ? ' ★' : ''}</strong>
-          <small>LV ${p.level || 1} · <span style="color:${tier.color}">${tier.name} ${p.elo || 1000}</span></small>
+          <small>LV ${p.level ?? 1} · <span style="color:${tier.color}">${tier.name} ${p.elo ?? 1000}</span></small>
           <small>${rName}</small>
           <span class="mini-tag ${p.is_ready ? 'shield' : 'lock'}">${p.is_ready ? 'SIAP' : 'BELUM'}</span>
         `;
@@ -109,14 +109,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       roomCode: activeRoom.code,
       mode: activeRoom.mode,
       isRanked: activeRoom.is_ranked,
-      players: payload.players || activePlayers,
+      players: Array.isArray(payload.players) ? payload.players : activePlayers,
       settings: activeRoom.settings || {}
     };
     window.UnoStorage.setMpHandoff(handoff);
     window.UnoStorage.saveSettings({
-      difficulty: handoff.settings.difficulty || 'normal',
-      startCards: handoff.settings.startCards || 7,
-      turnSeconds: handoff.settings.turnSeconds || 20
+      difficulty: handoff.settings.difficulty ?? 'normal',
+      startCards: handoff.settings.startCards ?? 7,
+      turnSeconds: handoff.settings.turnSeconds ?? 20
     });
     const dest = activeRoom.mode === 'no_mercy' ? 'uno-no-mercy.html' : 'uno-role.html';
     location.href = `${dest}?room=${encodeURIComponent(activeRoom.code)}`;

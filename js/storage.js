@@ -144,7 +144,8 @@ window.UnoStorage = (function () {
   }
 
   function clearAll() {
-    [K_SETTINGS, K_LOCAL_PROFILE, K_LOCAL_HISTORY, K_AUDIO].forEach(k => localStorage.removeItem(k));
+    [K_SETTINGS, K_LOCAL_PROFILE, K_LOCAL_HISTORY, K_AUDIO, 'uno_role_local_rooms_v1'].forEach(k => localStorage.removeItem(k));
+    try { sessionStorage.removeItem(K_MP_HANDOFF); } catch (_) {}
   }
 
   return {
