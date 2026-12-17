@@ -33,3 +33,7 @@ Game kartu web **UNO Role** (terinspirasi **UNO Show 'em No Mercy**) dengan:
 
 
 Lihat `CHANGELOG-FIXES.md` untuk catatan perbaikan dan langkah deploy terbaru.
+
+
+## Liquid Glass UI 2.0 (17 Dec 2026)
+The lobby, room, modal, settings, role tiles, tables, and match surfaces use a refreshed dark-navy/cyan glass visual system. Stylesheet URLs include a version query to force browsers/CDNs to fetch the new CSS after deployment. Upload the contents of this project folder to the repository root and redeploy; do not upload the outer ZIP folder as an extra nested directory.
