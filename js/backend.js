@@ -503,31 +503,57 @@ window.UnoBackend = (function () {
   async function sendFriendRequest(username) {
     await init();
     if (mode !== 'supabase' || !currentUser) return {ok:false,msg:'Login akun online diperlukan.'};
-    const {data:target,error:findErr}=await sb.from('profiles').select('id,username').eq('username',String(username||'').toLowerCase()).maybeSingle();
-    if (findErr || !target) return {ok:false,msg:'Pemain tidak ditemukan.'};
+    const clean = String(username || '').trim().toLowerCase().replace(/^@/, '');
+    if (!/^[a-z0-9_]{3,20}$/.test(clean)) return {ok:false,msg:'Username tidak valid. Gunakan 3–20 huruf kecil, angka, atau _.'};
+    const {data:target,error:findErr}=await sb.from('profiles').select('id,username').eq('username',clean).maybeSingle();
+    if (findErr) return {ok:false,msg:'Gagal mencari pemain: '+findErr.message};
+    if (!target) return {ok:false,msg:'Pemain tidak ditemukan.'};
     if (target.id===currentUser.id) return {ok:false,msg:'Tidak bisa menambahkan akun sendiri.'};
+    const {data:existing,error:checkErr}=await sb.from('friend_requests').select('id,sender_id,receiver_id,status')
+      .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${target.id}),and(sender_id.eq.${target.id},receiver_id.eq.${currentUser.id})`)
+      .order('created_at',{ascending:false}).limit(1);
+    if (checkErr) return {ok:false,msg:'Gagal memeriksa status pertemanan: '+checkErr.message};
+    const old=(existing||[])[0];
+    if (old?.status==='accepted') return {ok:false,msg:'Kalian sudah berteman.'};
+    if (old?.status==='pending' && old.sender_id===currentUser.id) return {ok:false,msg:'Permintaan teman sudah terkirim. Tunggu konfirmasi.'};
+    if (old?.status==='declined' && old.sender_id===currentUser.id) {
+      const {data:resent,error}=await sb.from('friend_requests').update({status:'pending',created_at:new Date().toISOString()}).eq('id',old.id).eq('sender_id',currentUser.id).eq('status','declined').select('id').maybeSingle();
+      if(error)return {ok:false,msg:'Gagal mengirim ulang permintaan: '+error.message};
+      if(!resent)return {ok:false,msg:'Permintaan sudah berubah. Coba segarkan.'};
+      return {ok:true,msg:'Permintaan teman dikirim ulang.'};
+    }
+    if (old?.status==='pending' && old.receiver_id===currentUser.id) {
+      const {data:updated,error}=await sb.from('friend_requests').update({status:'accepted'}).eq('id',old.id).eq('receiver_id',currentUser.id).eq('status','pending').select('id').maybeSingle();
+      if(error)return {ok:false,msg:'Gagal menerima permintaan: '+error.message};
+      if(!updated)return {ok:false,msg:'Permintaan sudah berubah. Segarkan daftar teman.'};
+      return {ok:true,msg:'Permintaan teman diterima. Kalian sekarang berteman.'};
+    }
     const {error}=await sb.from('friend_requests').insert({sender_id:currentUser.id,receiver_id:target.id,status:'pending'});
-    if (error) return {ok:false,msg:error.code==='23505'?'Permintaan teman sudah pernah dikirim.':error.message};
+    if (error) return {ok:false,msg:error.code==='23505'?'Permintaan teman sudah ada.':error.message};
     return {ok:true,msg:'Permintaan teman terkirim.'};
   }
   async function getFriends() {
     await init();
-    if (mode !== 'supabase' || !currentUser) return {ok:false,msg:'Login akun online diperlukan.',friends:[],incoming:[]};
+    if (mode !== 'supabase' || !currentUser) return {ok:false,msg:'Login akun online diperlukan.',friends:[],incoming:[],outgoing:[]};
     const {data:req,error}=await sb.from('friend_requests').select('*').or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`).order('created_at',{ascending:false}).limit(100);
-    if(error)return {ok:false,msg:error.message,friends:[],incoming:[]};
+    if(error)return {ok:false,msg:error.message,friends:[],incoming:[],outgoing:[]};
     const rows=req||[], ids=[...new Set(rows.filter(x=>x.status==='accepted').map(x=>x.sender_id===currentUser.id?x.receiver_id:x.sender_id))];
     const incoming=rows.filter(x=>x.receiver_id===currentUser.id&&x.status==='pending');
-    const lookupIds=[...new Set([...ids,...incoming.map(x=>x.sender_id)])];
-    let profiles=[]; if(lookupIds.length){const r=await sb.from('profiles').select('id,username,display_name,avatar,level,elo').in('id',lookupIds);profiles=r.data||[];}
+    const outgoing=rows.filter(x=>x.sender_id===currentUser.id&&x.status==='pending');
+    const lookupIds=[...new Set([...ids,...incoming.map(x=>x.sender_id),...outgoing.map(x=>x.receiver_id)])];
+    let profiles=[]; if(lookupIds.length){const r=await sb.from('profiles').select('id,username,display_name,avatar,level,elo').in('id',lookupIds);if(r.error)return {ok:false,msg:r.error.message,friends:[],incoming:[],outgoing:[]};profiles=r.data||[];}
     let presence=[]; if(lookupIds.length){const r=await sb.from('player_presence').select('user_id,status,last_seen').in('user_id',lookupIds);presence=r.data||[];}
     const pm=new Map(presence.map(x=>[x.user_id,x]));
     const decorate=x=>Object.assign({},x,{presence:normalizePresence(pm.get(x.id))});
-    return {ok:true,friends:profiles.filter(x=>ids.includes(x.id)).map(decorate),incoming:incoming.map(r=>({request:r,player:decorate(profiles.find(x=>x.id===r.sender_id)||{id:r.sender_id,username:'unknown',display_name:'Pemain'})}))};
+    const byId=new Map(profiles.map(x=>[x.id,x]));
+    return {ok:true,friends:profiles.filter(x=>ids.includes(x.id)).map(decorate),incoming:incoming.map(r=>({request:r,player:decorate(byId.get(r.sender_id)||{id:r.sender_id,username:'unknown',display_name:'Pemain'})})),outgoing:outgoing.map(r=>({request:r,player:decorate(byId.get(r.receiver_id)||{id:r.receiver_id,username:'unknown',display_name:'Pemain'})}))};
   }
   async function respondFriendRequest(requestId, accept) {
     await init(); if(mode!=='supabase'||!currentUser)return {ok:false,msg:'Login diperlukan.'};
-    const {error}=await sb.from('friend_requests').update({status:accept?'accepted':'declined'}).eq('id',requestId).eq('receiver_id',currentUser.id).eq('status','pending');
-    return error?{ok:false,msg:error.message}:{ok:true,msg:accept?'Teman ditambahkan.':'Permintaan ditolak.'};
+    const {data,error}=await sb.from('friend_requests').update({status:accept?'accepted':'declined'}).eq('id',requestId).eq('receiver_id',currentUser.id).eq('status','pending').select('id').maybeSingle();
+    if(error)return {ok:false,msg:error.message};
+    if(!data)return {ok:false,msg:'Permintaan tidak ditemukan atau sudah diproses. Segarkan daftar.'};
+    return {ok:true,msg:accept?'Teman ditambahkan.':'Permintaan ditolak.'};
   }
   async function updatePresence(status='online') {
     await init(); if(mode!=='supabase'||!currentUser)return {ok:false};
