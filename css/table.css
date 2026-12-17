@@ -314,3 +314,58 @@ body.table-body {
   .seat-right { justify-content: center; }
   .player-hand .uno-card { --card-w: 58px; }
 }
+
+/* === Role Dock States, Action Log & Mobile Polish === */
+#role-dock.state-hacker { border-color: #00ff88; box-shadow: 0 0 12px rgba(0,255,136,0.35); }
+#role-dock.state-shield { border-color: #38d4ff; box-shadow: 0 0 12px rgba(56,212,255,0.35); }
+#role-dock.state-bounty { border-color: #ffb22a; box-shadow: 0 0 12px rgba(255,178,42,0.35); }
+#role-dock.state-ready  { border-color: #ffce40; }
+#role-dock.state-passive { border-color: #7ce8f2; }
+#role-dock.state-cooldown,
+#role-dock.state-locked { opacity: 0.78; filter: grayscale(0.25); }
+
+.log-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 55vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.log-list .log-item {
+  font-size: 13px;
+  line-height: 1.45;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.08);
+  color: #e4f2ed;
+}
+
+/* Safe centering + headroom for hover cards */
+.player-hand {
+  justify-content: safe center;
+  padding-top: 22px;
+  padding-bottom: 10px;
+}
+
+@media (max-width: 900px) {
+  .table-hud { flex-wrap: wrap; gap: 6px; padding: 8px 10px; }
+  .hud-left, .hud-right { flex-wrap: wrap; gap: 6px; }
+}
+@media (max-width: 680px) {
+  .player-controls { flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .player-hand { padding-top: 18px; }
+}
+@media (max-width: 600px) {
+  .log-bar { gap: 6px; }
+  .modal { width: calc(100vw - 20px); max-width: 96vw; padding: 14px; }
+}
