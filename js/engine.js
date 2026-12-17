@@ -20,21 +20,113 @@
 
   function el(id) { return document.getElementById(id); }
 
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function hashString(str) {
+    let h = 2166136261;
+    const s = String(str || "");
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
   function cloneStateForRewind(state) {
     return {
       players: state.players.map(p => ({
         id: p.id,
         hand: p.hand.map(c => ({ ...c })),
         eliminated: p.eliminated,
-        shieldActive: p.shieldActive
+        shieldActive: p.shieldActive,
+        roleId: p.roleId,
+        roleCooldown: p.roleCooldown,
+        andikoCopied: p.andikoCopied
       })),
+      drawPile: state.drawPile.map(c => ({ ...c })),
+      discardPile: state.discardPile.map(c => ({ ...c })),
       topCard: state.topCard ? { ...state.topCard } : null,
       activeColor: state.activeColor,
       direction: state.direction,
       pendingDraw: state.pendingDraw,
       pendingMinValue: state.pendingMinValue,
-      turnIndex: state.turnIndex
+      lastAttackerIdx: state.lastAttackerIdx,
+      bountyTargetId: state.bountyTargetId,
+      bountyOwnerId: state.bountyOwnerId,
+      hackerFreeTurn: state.hackerFreeTurn,
+      turnIndex: state.turnIndex,
+      roundNumber: state.roundNumber,
+      turnStepsInRound: state.turnStepsInRound,
+      jokerCooldownMap: { ...state.jokerCooldownMap }
     };
+  }
+
+  function cardStrengthForGhoust(card) {
+    if (card.color === "wild") {
+      if (card.value === "wild") return 60;
+      if (card.value === "wild_rev4") return 80;
+      if (card.value === "wild_roulette") return 85;
+      if (card.value === "wild_draw6") return 90;
+      if (card.value === "wild_draw10") return 100;
+      return 75;
+    }
+    if (card.value === "draw4") return 50;
+    if (card.value === "draw2") return 40;
+    if (card.value === "discard_all") return 35;
+    if (card.value === "skip_all") return 30;
+    if (card.value === "skip" || card.value === "reverse") return 20;
+    if (card.value === "7" || card.value === "0") return 15;
+    return 10;
+  }
+
+  function pickWeakestIndices(hand, count = 1) {
+    if (!hand.length || count <= 0) return [];
+    const counts = { red: 0, yellow: 0, green: 0, blue: 0 };
+    for (const c of hand) {
+      if (COLORS.includes(c.color)) counts[c.color] += 1;
+    }
+    const candidates = hand.map((c, idx) => ({
+      idx,
+      isWild: c.color === "wild",
+      strength: cardStrengthForGhoust(c),
+      colorCount: COLORS.includes(c.color) ? counts[c.color] : 99,
+      numVal: /^\d$/.test(String(c.value)) ? Number(c.value) : 0
+    }));
+    candidates.sort((a, b) =>
+      (Number(a.isWild) - Number(b.isWild)) ||
+      (a.strength - b.strength) ||
+      (a.colorCount - b.colorCount) ||
+      (b.numVal - a.numVal)
+    );
+    return candidates.slice(0, Math.min(count, candidates.length)).map(x => x.idx);
+  }
+
+  function pickWeakestCardIndexForGhoust(hand) {
+    const idxs = pickWeakestIndices(hand, 1);
+    return idxs.length ? idxs[0] : -1;
+  }
+
+  function pickRandomIndices(len, count) {
+    if (len <= 0 || count <= 0) return [];
+    const arr = Array.from({ length: len }, (_, i) => i);
+    shuffle(arr);
+    return arr.slice(0, Math.min(count, len));
+  }
+
+  function extractCardsByIndices(hand, indices) {
+    const desc = [...indices].sort((a, b) => b - a);
+    const taken = [];
+    for (const i of desc) {
+      if (i >= 0 && i < hand.length) taken.push(hand.splice(i, 1)[0]);
+    }
+    return taken;
   }
 
   function showToast(msg, kind = "") {
@@ -172,6 +264,7 @@
       direction: 1,
       turnIndex: 0,
       roundNumber: 1,
+      turnStepsInRound: 0,
       pendingDraw: 0,
       pendingMinValue: 0,
       lastAttackerIdx: null,
@@ -185,6 +278,7 @@
       snapshots: {},
       jokerCooldownMap: {},
       lastLog: "Bersiap membagikan kartu...",
+      actionLog: [],
 
       // Timers
       turnLeft: 0,
@@ -209,10 +303,30 @@
       return state.players.filter(p => !p.eliminated);
     }
 
+    function renderLogModal() {
+      const box = el("log-list");
+      if (!box) return;
+      if (!state.actionLog.length) {
+        box.innerHTML = `<div class="log-empty">Belum ada catatan aksi.</div>`;
+        return;
+      }
+      box.innerHTML = state.actionLog.map(entry => `
+        <div class="log-item">
+          <span class="log-round">P${entry.round}</span>
+          <span class="log-text">${escapeHtml(entry.text)}</span>
+        </div>
+      `).join("");
+    }
+
     function setLog(txt) {
       state.lastLog = txt;
       const node = el("last-log");
       if (node) node.textContent = txt;
+      if (txt && txt !== state.actionLog[0]?.text) {
+        state.actionLog.unshift({ round: state.roundNumber, text: txt });
+        if (state.actionLog.length > 15) state.actionLog.length = 15;
+        if (el("log-modal")?.classList.contains("open")) renderLogModal();
+      }
     }
 
     function drawFromDeck(origin = "deck") {
@@ -236,7 +350,10 @@
 
     function initPlayers() {
       state.players = [];
-      const humanRoleId = isRoleMode ? (settings.selectedRole || "hacker") : null;
+      const savedRole = isRoleMode ? getRole(settings.selectedRole || "hacker") : null;
+      const humanRoleId = isRoleMode
+        ? (savedRole.requiresWin && !UnoStorage.hasWonEver() ? "hacker" : savedRole.id)
+        : null;
       state.players.push({
         id: 0,
         name: user.displayName || "Kamu",
@@ -498,7 +615,7 @@
       // 3) Phamtom Passive: Exact 10 cards wins immediately!
       if (state.isRoleMode) {
         for (const p of alive) {
-          if (p.roleId === "phamtom" && p.hand.length === 10) {
+          if (p.roleId === "phamtom" && state.roundNumber >= 2 && p.hand.length === 10) {
             showCallout(`👻 PHAMTOM WIN!`, `${p.name} punya tepat 10 kartu!`, 2000);
             finishGame(p, `${p.name} menang dengan Passive Phamtom (tepat 10 kartu)!`);
             return true;
@@ -592,8 +709,8 @@
         return a.hand.length - b.hand.length;
       }).map((p, i) => `<tr>
         <td>#${i + 1}</td>
-        <td>${p.avatar} ${p.name}</td>
-        <td>${state.isRoleMode && p.roleId ? getRole(p.roleId).name : "-"}</td>
+        <td>${escapeHtml(p.avatar)} ${escapeHtml(p.name)}</td>
+        ${state.isRoleMode ? `<td>${p.roleId ? escapeHtml(getRole(p.roleId).name) : "-"}</td>` : ""}
         <td>${p.eliminated ? '<span class="badge-lose">KO</span>' : p.hand.length + ' kartu'}</td>
       </tr>`).join("");
 
@@ -608,9 +725,38 @@
     }
 
     /* ---------------- PENALTY RESOLUTION (With Bounty + Shield!) ---------------- */
+    async function tryShieldReflect(victimIdx, attackerIdx, attackDesc, highThreat = false) {
+      if (!state.isRoleMode || attackerIdx === null || attackerIdx === undefined || attackerIdx === victimIdx) {
+        return false;
+      }
+      const victim = state.players[victimIdx];
+      const atk = state.players[attackerIdx];
+      if (!victim || !atk || atk.eliminated) return false;
+
+      if (victim.shieldActive) {
+        victim.shieldActive = false;
+        return true;
+      }
+      if (victim.roleId === "shield" && victim.roleCooldown === 0) {
+        if (victim.isBot) {
+          if (["hard", "super_hard", "impossible"].includes(state.difficulty) || (state.difficulty === "normal" && highThreat)) {
+            victim.roleCooldown = 2;
+            return true;
+          }
+        } else {
+          const ans = await promptShieldReaction(attackDesc);
+          if (ans) {
+            victim.roleCooldown = 2;
+            state.skillsUsedByHuman++;
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
     async function resolveDrawPenalty(targetIdx, count, attackerIdx, label = "serangan gimmick") {
       let victimIdx = targetIdx;
-      const victim0 = state.players[victimIdx];
 
       // 1) Bounty redirect: if someone is locked and isn't eliminated, redirect draw penalty there!
       if (state.isRoleMode && state.bountyTargetId !== null && state.bountyTargetId !== victimIdx) {
@@ -626,36 +772,15 @@
       let victim = state.players[victimIdx];
 
       // 2) Shield Check (manual active OR human reaction prompt OR smart bot reaction)
-      if (state.isRoleMode && attackerIdx !== null && attackerIdx !== victimIdx) {
-        let reflected = false;
-        if (victim.shieldActive) {
-          victim.shieldActive = false;
-          reflected = true;
-        } else if (victim.roleId === "shield" && victim.roleCooldown === 0) {
-          if (victim.isBot) {
-            if (["hard", "super_hard", "impossible"].includes(state.difficulty) || (state.difficulty === "normal" && count >= 4)) {
-              victim.roleCooldown = 2;
-              reflected = true;
-            }
-          } else {
-            const ans = await promptShieldReaction(`+${count} (${label})`);
-            if (ans) {
-              victim.roleCooldown = 2;
-              state.skillsUsedByHuman++;
-              reflected = true;
-            }
-          }
-        }
-
-        if (reflected) {
-          flashFX("flash-shield");
-          UnoAudio.play("shield");
-          const atk = state.players[attackerIdx];
-          setLog(`🛡️ SHIELD! ${victim.name} memantulkan +${count} kembali ke ${atk.name}!`);
-          showCallout("🛡️ SHIELD REFLECT!", `+${count} memantul ke ${atk.name}!`, 1700);
-          victimIdx = attackerIdx;
-          victim = atk;
-        }
+      const reflected = await tryShieldReflect(victimIdx, attackerIdx, `+${count} (${label})`, count >= 4);
+      if (reflected) {
+        flashFX("flash-shield");
+        UnoAudio.play("shield");
+        const atk = state.players[attackerIdx];
+        setLog(`🛡️ SHIELD! ${victim.name} memantulkan +${count} kembali ke ${atk.name}!`);
+        showCallout("🛡️ SHIELD REFLECT!", `+${count} memantul ke ${atk.name}!`, 1700);
+        victimIdx = attackerIdx;
+        victim = atk;
       }
 
       // Draw cards with animation
@@ -674,24 +799,33 @@
       flashFX("flash-danger", count >= 6);
       setLog(`${victim.name} mengambil +${count} kartu dari ${label}!`);
       renderAll();
+      return { victimIdx, reflected };
     }
 
     async function resolveColorRoulette(victimIdx, targetColor, attackerIdx) {
       let idx = victimIdx;
       // Bounty redirect
-      if (state.isRoleMode && state.bountyTargetId !== null) {
+      if (state.isRoleMode && state.bountyTargetId !== null && state.bountyTargetId !== idx) {
         const bp = state.players.find(p => p.id === state.bountyTargetId && !p.eliminated);
-        if (bp) idx = bp.id;
+        if (bp) {
+          idx = bp.id;
+          setLog(`🎯 BOUNTY! Color Roulette dialihkan ke ${bp.name}!`);
+          showCallout("🎯 BOUNTY REDIRECT!", `Color Roulette dialihkan ke ${bp.name}`, 1500);
+          UnoAudio.play("lock");
+        }
       }
       let victim = state.players[idx];
-      // Shield reflect
-      if (state.isRoleMode && victim.shieldActive && attackerIdx !== null && attackerIdx !== idx) {
-        victim.shieldActive = false;
-        idx = attackerIdx;
-        victim = state.players[idx];
+      // Shield reflect (manual active OR human reaction prompt OR smart bot reaction)
+      const reflected = await tryShieldReflect(idx, attackerIdx, `Color Roulette (${COLOR_LABELS[targetColor]})`, true);
+      if (reflected) {
+        const prevVictim = victim;
+        const atk = state.players[attackerIdx];
         flashFX("flash-shield");
         UnoAudio.play("shield");
-        showCallout("🛡️ SHIELD REFLECT!", `Color Roulette memantul ke ${victim.name}!`, 1600);
+        setLog(`🛡️ SHIELD! ${prevVictim.name} memantulkan Color Roulette kembali ke ${atk.name}!`);
+        showCallout("🛡️ SHIELD REFLECT!", `Color Roulette memantul ke ${atk.name}!`, 1700);
+        idx = attackerIdx;
+        victim = atk;
       }
 
       let pulled = 0;
@@ -711,6 +845,7 @@
       setLog(`🎡 Color Roulette (${COLOR_LABELS[targetColor]}): ${victim.name} tarik ${pulled} kartu!`);
       showCallout(`🎡 ROULETTE: ${COLOR_LABELS[targetColor].toUpperCase()}`, `${victim.name} tarik ${pulled} kartu`, 1700);
       renderAll();
+      return reflected;
     }
 
     function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
@@ -729,11 +864,17 @@
 
     function advanceTurn(skipCount = 0) {
       if (state.gameOver) return;
+      const aliveCount = Math.max(1, activePlayers().length);
+      const steps = 1 + Math.max(0, skipCount);
       let nextIdx = state.getNextActiveIndex(state.turnIndex, state.direction);
       for (let i = 0; i < skipCount; i++) {
         nextIdx = state.getNextActiveIndex(nextIdx, state.direction);
       }
-      if (nextIdx <= state.turnIndex) state.roundNumber += 1;
+      state.turnStepsInRound += steps;
+      while (state.turnStepsInRound >= aliveCount) {
+        state.turnStepsInRound -= aliveCount;
+        state.roundNumber += 1;
+      }
       state.turnIndex = nextIdx;
       const curr = state.players[state.turnIndex];
       decrementCooldownOnTurnStart(curr);
@@ -754,7 +895,7 @@
       if (idx === -1) return;
       const card = p.hand[idx];
 
-      const isHackerBypass = (playerIdx === 0 && state.hackerFreeTurn);
+      const isHackerBypass = state.hackerFreeTurn;
       if (!canPlayCard(card, state.topCard, state.activeColor, state.pendingDraw, state.pendingMinValue, isHackerBypass)) {
         if (!p.isBot) UnoAudio.play("error");
         return;
@@ -875,8 +1016,8 @@
           }
         } else if (card.value === "wild_roulette") {
           const nextIdx = state.getNextActiveIndex(playerIdx, state.direction);
-          await resolveColorRoulette(nextIdx, state.activeColor, playerIdx);
-          extraSkips = 1; // Victim loses turn after roulette!
+          const reflected = await resolveColorRoulette(nextIdx, state.activeColor, playerIdx);
+          extraSkips = reflected ? 0 : 1; // Victim loses turn unless reflected back to attacker!
         } else {
           setLog(`${p.name} meletakkan ${cardLabel(card)}.`);
         }
@@ -928,7 +1069,7 @@
         UnoAudio.play("draw");
         flyCard(p.isBot ? "assets/cards/back.png" : c.img, drawRect, seatRect, 240);
         await sleep(75);
-        if (canPlayCard(c, state.topCard, state.activeColor, 0, 0, false)) {
+        if (canPlayCard(c, state.topCard, state.activeColor, 0, 0, !!state.hackerFreeTurn)) {
           foundPlayable = true;
           break;
         }
@@ -1024,21 +1165,28 @@
           break;
         }
         case "ghoust": {
-          const choice = autoParams?.ghoustOpt || (isHuman ? await promptGhoustCard() : GHOUST_OPTIONS[Math.floor(Math.random() * 4)]);
+          const choice = autoParams?.ghoustOpt || (isHuman ? await promptGhoustCard() : AI.pickGhoustOption(p, state, state.difficulty));
           if (!choice) break;
-          // Replace weakest non-wild card (or add forged card if hand empty)
-          const rIdx = p.hand.findIndex(c => c.color !== "wild");
+          // Replace weakest non-wild card (fall back to weakest wild, or add forged card if hand empty)
+          const rIdx = pickWeakestCardIndexForGhoust(p.hand);
+          const replacedLabel = rIdx >= 0 ? cardLabel(p.hand[rIdx]) : null;
           const forged = makeCard(choice.color, choice.value, "deck");
           if (rIdx >= 0) p.hand[rIdx] = forged;
           else p.hand.push(forged);
           flashFX("flash-rewind", true);
           UnoAudio.play("hack");
           showCallout("👻 GHOUST TROLL!", `${p.name} mencetak ${choice.label}!`, 1750);
-          setLog(`👻 ${p.name} menggunakan GHOUST untuk mengontrol gimmick (${choice.label})!`);
+          setLog(replacedLabel
+            ? `👻 ${p.name} menggunakan GHOUST: ${replacedLabel} → ${choice.label}!`
+            : `👻 ${p.name} menggunakan GHOUST untuk mencetak ${choice.label}!`);
           consumed = true;
           break;
         }
         case "spammer": {
+          if (state.pendingDraw > 0) {
+            if (isHuman) showToast("Tidak bisa memakai Spammer saat ada stack serangan aktif!", "danger");
+            break;
+          }
           const targetColor = state.topCard?.color === "wild"
             ? (autoParams?.color || (isHuman ? await promptColor("⚡ Spammer — Pilih Warna Spam", false, true) : AI.pickMostFrequentColor(p.hand)))
             : state.activeColor;
@@ -1053,8 +1201,6 @@
           state.discardPile.push(...pack);
           state.topCard = last;
           state.activeColor = targetColor;
-          state.pendingDraw = 0;
-          state.pendingMinValue = 0;
           flashFX("flash-fire", true);
           UnoAudio.play("gimmick");
           showCallout("⚡ SPAMMER BLITZ!", `${pack.length} kartu ${COLOR_LABELS[targetColor]} dilempar sekaligus!`, 1700);
@@ -1075,13 +1221,27 @@
               target.hand = sp.hand.map(c => ({ ...c }));
               target.eliminated = sp.eliminated;
               target.shieldActive = sp.shieldActive;
+              if (target.id !== p.id) {
+                if (sp.roleId !== undefined) target.roleId = sp.roleId;
+                if (typeof sp.roleCooldown === "number") target.roleCooldown = sp.roleCooldown;
+                if (typeof sp.andikoCopied === "boolean") target.andikoCopied = sp.andikoCopied;
+              }
             }
           });
-          if (snap.topCard) state.topCard = { ...snap.topCard };
+          if (Array.isArray(snap.drawPile)) state.drawPile = snap.drawPile.map(c => ({ ...c }));
+          if (Array.isArray(snap.discardPile)) state.discardPile = snap.discardPile.map(c => ({ ...c }));
+          state.topCard = snap.topCard ? { ...snap.topCard } : null;
           state.activeColor = snap.activeColor;
           state.direction = snap.direction;
           state.pendingDraw = snap.pendingDraw;
           state.pendingMinValue = snap.pendingMinValue;
+          state.lastAttackerIdx = snap.lastAttackerIdx ?? null;
+          state.bountyTargetId = snap.bountyTargetId ?? null;
+          state.bountyOwnerId = snap.bountyOwnerId ?? null;
+          state.hackerFreeTurn = false;
+          if (typeof snap.roundNumber === "number") state.roundNumber = snap.roundNumber;
+          if (typeof snap.turnStepsInRound === "number") state.turnStepsInRound = snap.turnStepsInRound;
+          if (snap.jokerCooldownMap) state.jokerCooldownMap = { ...snap.jokerCooldownMap };
           flashFX("flash-rewind", true);
           UnoAudio.play("rewind");
           showCallout("⏪ REWIND!", "Waktu diputar kembali ke pusingan sebelumnya!", 1800);
@@ -1090,20 +1250,35 @@
           break;
         }
         case "andiko": {
-          const targetId = autoParams?.targetId ?? (isHuman ? await promptTarget("🪞 Andiko — Copy Role", "Pilih pemain yang ingin disalin role-nya:") : AI.pickTarget(p, state, state.difficulty, false)?.id);
+          const canCopy = (x) => {
+            if (!x || x.eliminated || x.id === p.id || !x.roleId || x.roleId === "andiko") return false;
+            const tr = getRole(x.roleId);
+            if (tr.requiresWin && !p.ghoustUnlocked) return false;
+            return true;
+          };
+          const available = state.players.filter(canCopy);
+          if (!available.length) {
+            if (isHuman) showToast("Tidak ada role lawan yang bisa disalin (Ghoust masih terkunci atau sama).", "danger");
+            break;
+          }
+          const targetId = autoParams?.targetId ?? (isHuman
+            ? await promptTarget("🪞 Andiko — Copy Role", "Pilih pemain (role aktif mulai CD setengah):", canCopy)
+            : AI.pickTarget(p, state, state.difficulty, false, canCopy)?.id);
           if (targetId === null || targetId === undefined) break;
-          const tp = state.players.find(x => x.id === targetId && x.roleId);
+          const tp = state.players.find(x => x.id === targetId && canCopy(x));
           if (!tp) break;
+          const copiedRole = getRole(tp.roleId);
+          const initCd = copiedRole.cooldown > 0 ? Math.ceil(copiedRole.cooldown / 2) : 0;
           p.roleId = tp.roleId;
           p.andikoCopied = true;
-          p.ghoustUnlocked = p.ghoustUnlocked || tp.ghoustUnlocked;
-          p.roleCooldown = 0;
+          p.roleCooldown = initCd;
           UnoAudio.play("skill");
           flashFX("flash-shield");
-          showCallout("🪞 ANDIKO COPY!", `${p.name} menyalin role ${getRole(tp.roleId).name}!`, 1800);
-          setLog(`🪞 ${p.name} (Andiko) berubah menjadi ${getRole(tp.roleId).name}!`);
+          const cdNote = initCd > 0 ? ` (CD awal ${initCd}p)` : "";
+          showCallout("🪞 ANDIKO COPY!", `${p.name} menyalin ${copiedRole.name}${cdNote}!`, 1800);
+          setLog(`🪞 ${p.name} (Andiko) berubah menjadi ${copiedRole.name}${cdNote}!`);
           if (isHuman) state.skillsUsedByHuman++;
-          consumed = false; // Don't apply old cooldown; now owns new role!
+          consumed = false; // Don't overwrite half-cooldown with full cooldown!
           break;
         }
         case "whitejack":
@@ -1113,42 +1288,86 @@
           if (targetId === null || targetId === undefined) break;
           const tp = state.players.find(x => x.id === targetId && !x.eliminated);
           if (!tp) break;
-          const guess = autoParams?.color || (isHuman ? await promptColor(`${role.name} — Teka Warna di Tangan ${tp.name}`, true, true) : AI.pickGuessColor(tp, state, state.difficulty));
+          const guess = autoParams?.color || (isHuman
+            ? await promptColor(`${role.name} — Teka Warna di Tangan ${tp.name}`, true, true)
+            : AI.pickGuessColor(tp, state, state.difficulty, p));
           if (!guess) break;
           const hit = tp.hand.some(c => c.color === guess);
           UnoAudio.play(hit ? "skill" : "error");
+          const drawRect = el("draw-pile-btn")?.getBoundingClientRect();
           if (role.id === "whitejack") {
             if (hit) {
-              const drop = p.hand.splice(0, Math.min(4, p.hand.length));
+              const dropIdxs = pickWeakestIndices(p.hand, Math.min(4, p.hand.length));
+              const drop = extractCardsByIndices(p.hand, dropIdxs);
               state.discardPile.push(...drop);
-              showCallout("⚪ WHITEJACK BENAR!", `${p.name} buang ${drop.length} kartu!`, 1700);
-              setLog(`⚪ ${p.name} tebak BENAR (${COLOR_LABELS[guess]}) di ${tp.name}! Buang ${drop.length} kartu.`);
+              flashFX("flash-shield");
+              showCallout("⚪ WHITEJACK BENAR!", `${p.name} buang ${drop.length} kartu terlemah!`, 1700);
+              setLog(`⚪ ${p.name} tebak BENAR (${COLOR_LABELS[guess]}) di ${tp.name}! Buang ${drop.length} kartu terlemah.`);
             } else {
-              for (let i = 0; i < 4; i++) p.hand.push(drawFromDeck("gimmick"));
+              for (let i = 0; i < 4; i++) {
+                p.hand.push(drawFromDeck("gimmick"));
+                flyCard("assets/cards/back.png", drawRect, getSeatRect(p.id), 250);
+              }
+              flashFX("flash-danger");
               showCallout("⚪ WHITEJACK SALAH!", `${p.name} tambah 4 kartu!`, 1700);
               setLog(`⚪ ${p.name} tebak SALAH (${COLOR_LABELS[guess]}) di ${tp.name}! +4 kartu.`);
             }
           } else if (role.id === "blackjack") {
             if (hit) {
-              await resolveDrawPenalty(tp.id, 4, p.id, "Blackjack (tebakan benar)");
-              showCallout("⚫ BLACKJACK BENAR!", `${tp.name} tambah 4 kartu!`, 1700);
+              const res = await resolveDrawPenalty(tp.id, 4, p.id, "Blackjack (tebakan benar)");
+              if (!res.reflected && res.victimIdx === tp.id) {
+                showCallout("⚫ BLACKJACK BENAR!", `${tp.name} tambah 4 kartu!`, 1700);
+              }
             } else {
-              for (let i = 0; i < 4; i++) p.hand.push(drawFromDeck("gimmick"));
+              for (let i = 0; i < 4; i++) {
+                p.hand.push(drawFromDeck("gimmick"));
+                flyCard("assets/cards/back.png", drawRect, getSeatRect(p.id), 250);
+              }
+              flashFX("flash-danger");
               showCallout("⚫ BLACKJACK SALAH!", `${p.name} kena +4 kartu!`, 1700);
-              setLog(`⚫ ${p.name} tebak SALAH di ${tp.name}! +4 kartu.`);
+              setLog(`⚫ ${p.name} tebak SALAH (${COLOR_LABELS[guess]}) di ${tp.name}! +4 kartu.`);
             }
           } else { // purplejack
             if (hit) {
-              const give = p.hand.splice(0, Math.min(4, p.hand.length)).map(c => ({ ...c, origin: "gimmick" }));
-              tp.hand.push(...give);
-              showCallout("🟣 PURPLEJACK BENAR!", `${p.name} beri ${give.length} kartu ke ${tp.name}!`, 1700);
-              setLog(`🟣 ${p.name} tebak BENAR! Memberikan ${give.length} kartu ke ${tp.name}.`);
+              let victimIdx = tp.id;
+              if (state.isRoleMode && state.bountyTargetId !== null && state.bountyTargetId !== victimIdx) {
+                const bp = state.players.find(x => x.id === state.bountyTargetId && !x.eliminated);
+                if (bp) {
+                  victimIdx = bp.id;
+                  setLog(`🎯 BOUNTY! Kiriman Purplejack dialihkan ke ${bp.name}!`);
+                  showCallout("🎯 BOUNTY REDIRECT!", `Purplejack dialihkan ke ${bp.name}`, 1500);
+                  UnoAudio.play("lock");
+                }
+              }
+              const victim = state.players[victimIdx];
+              const reflected = await tryShieldReflect(victimIdx, p.id, "Purplejack (beri 4 kartu)", true);
+              if (reflected) {
+                const giveIdxs = pickWeakestIndices(victim.hand, Math.min(4, victim.hand.length));
+                const give = extractCardsByIndices(victim.hand, giveIdxs).map(c => ({ ...c, origin: "gimmick" }));
+                p.hand.push(...give);
+                flyCard("assets/cards/back.png", getSeatRect(victim.id), getSeatRect(p.id), 380);
+                flashFX("flash-shield");
+                UnoAudio.play("shield");
+                showCallout("🛡️ SHIELD REFLECT!", `Purplejack memantul! ${p.name} terima ${give.length} kartu!`, 1750);
+                setLog(`🛡️ SHIELD! ${victim.name} memantulkan Purplejack — mengirim ${give.length} kartu terlemah ke ${p.name}!`);
+              } else {
+                const giveIdxs = pickWeakestIndices(p.hand, Math.min(4, p.hand.length));
+                const give = extractCardsByIndices(p.hand, giveIdxs).map(c => ({ ...c, origin: "gimmick" }));
+                victim.hand.push(...give);
+                flyCard("assets/cards/back.png", getSeatRect(p.id), getSeatRect(victim.id), 380);
+                const redirNote = victim.id !== tp.id ? ` (Bounty → ${victim.name})` : "";
+                showCallout("🟣 PURPLEJACK BENAR!", `${p.name} beri ${give.length} kartu terlemah ke ${victim.name}!`, 1700);
+                setLog(`🟣 ${p.name} tebak BENAR (${COLOR_LABELS[guess]}) di ${tp.name}${redirNote}! Memberikan ${give.length} kartu terlemah ke ${victim.name}.`);
+              }
             } else {
-              const take = tp.hand.splice(0, Math.min(4, tp.hand.length)).map(c => ({ ...c, origin: "gimmick" }));
+              const randIdxs = pickRandomIndices(tp.hand.length, Math.min(4, tp.hand.length));
+              const take = extractCardsByIndices(tp.hand, randIdxs).map(c => ({ ...c, origin: "gimmick" }));
               while (take.length < 4) take.push(drawFromDeck("gimmick"));
               p.hand.push(...take);
-              showCallout("🟣 PURPLEJACK SALAH!", `${p.name} terima 4 kartu dari ${tp.name}!`, 1700);
-              setLog(`🟣 ${p.name} tebak SALAH! Mengambil 4 kartu dari ${tp.name}.`);
+              flyCard("assets/cards/back.png", getSeatRect(tp.id), getSeatRect(p.id), 380);
+              flashFX("flash-danger");
+              showCallout("🟣 PURPLEJACK SALAH!", `${p.name} ambil 4 kartu acak dari ${tp.name}!`, 1700);
+              setLog(`🟣 ${p.name} tebak SALAH (${COLOR_LABELS[guess]}) di ${tp.name}! Mengambil 4 kartu acak.`);
             }
           }
           consumed = true;
@@ -1168,17 +1387,22 @@
           break;
         }
         case "time_assasin": {
+          const targetCount = Math.min(state.startCards, Math.max(1, state.mercyLimit - 1));
+          const victims = state.players.filter(op => !op.eliminated && op.id !== p.id && op.hand.length < targetCount);
+          if (!victims.length) {
+            if (isHuman) showToast(`Tidak ada lawan di bawah ${targetCount} kartu!`, "danger");
+            break;
+          }
           flashFX("flash-rewind", true);
           UnoAudio.play("rewind");
-          for (const op of state.players) {
-            if (op.eliminated || op.id === p.id) continue;
+          for (const op of victims) {
             state.drawPile.unshift(...op.hand.map(c => ({ ...c, origin: "deck" })));
             shuffle(state.drawPile);
             op.hand = [];
-            for (let i = 0; i < state.startCards; i++) op.hand.push(drawFromDeck("start"));
+            for (let i = 0; i < targetCount; i++) op.hand.push(drawFromDeck("start"));
           }
-          showCallout("⏳ TIME ASSASIN!", `Semua lawan di-reset ke ${state.startCards} kartu!`, 2000);
-          setLog(`⏳ ${p.name} mereset kartu semua lawan ke ${state.startCards}!`);
+          showCallout("⏳ TIME ASSASIN!", `${victims.length} lawan di-reset ke ${targetCount} kartu!`, 2000);
+          setLog(`⏳ ${p.name} mereset ${victims.length} lawan (di bawah ${targetCount}) ke ${targetCount} kartu!`);
           consumed = true;
           break;
         }
@@ -1258,7 +1482,7 @@
       if (dp) {
         const recent = state.discardPile.slice(-3);
         dp.innerHTML = recent.map((c, idx) => {
-          const rot = idx === recent.length - 1 ? ((c.uid.charCodeAt(1) % 10) - 5) : ((idx - 1) * 9);
+          const rot = idx === recent.length - 1 ? ((hashString(c.uid) % 13) - 6) : ((idx - 1) * 9);
           return `<img src="${c.img}" alt="${cardLabel(c)}" style="transform: rotate(${rot}deg); z-index:${idx + 1}">`;
         }).join("");
       }
@@ -1313,9 +1537,9 @@
         slot.innerHTML = `
           <div class="${cls}" id="bot-panel-${b.id}">
             <div class="bot-top">
-              <div class="bot-avatar">${b.avatar}</div>
+              <div class="bot-avatar">${escapeHtml(b.avatar)}</div>
               <div class="bot-meta">
-                <strong>${b.name}</strong>
+                <strong>${escapeHtml(b.name)}</strong>
                 <small>${b.eliminated ? "Knockout" : (isTurn ? "Sedang berpikir..." : "Menunggu")}</small>
               </div>
               <div class="bot-count ${b.hand.length >= state.mercyLimit - 5 ? "danger" : ""}">${b.hand.length}</div>
@@ -1333,15 +1557,41 @@
       if (dock && state.isRoleMode && me.roleId) {
         const role = getRole(me.roleId);
         const lockedGhoust = role.id === "ghoust" && !me.ghoustUnlocked;
-        const canUse = !state.busy && !state.gameOver && state.turnIndex === 0 && role.type !== "passive" && me.roleCooldown === 0 && !lockedGhoust;
-        let subText = role.type === "passive"
-          ? (role.id === "phamtom" ? `Target 10 (${me.hand.length}/10)` : "Auto-Swap UNO 1")
-          : (lockedGhoust ? "Menang 1x dulu!" : (me.roleCooldown > 0 ? `Cooldown: ${me.roleCooldown}p` : (state.hackerFreeTurn ? "AKTIF: Bebas!" : (me.shieldActive ? "SHIELD Siap!" : "Siap dipakai!"))));
+        const spammerBlocked = role.id === "spammer" && state.pendingDraw > 0;
+        const canUse = !state.busy && !state.gameOver && state.turnIndex === 0 && role.type !== "passive" && me.roleCooldown === 0 && !lockedGhoust && !spammerBlocked;
+        let subText;
+        if (role.type === "passive") {
+          subText = role.id === "phamtom"
+            ? (state.roundNumber < 2 ? `Target 10 (${me.hand.length}/10 • aktif P2)` : `Target 10 (${me.hand.length}/10)`)
+            : "Auto-Swap UNO 1";
+        } else if (lockedGhoust) {
+          subText = "Menang 1x dulu!";
+        } else if (state.hackerFreeTurn) {
+          subText = "AKTIF: Bebas!";
+        } else if (me.shieldActive) {
+          subText = "SHIELD Siap!";
+        } else if (me.roleCooldown > 0) {
+          subText = `Cooldown: ${me.roleCooldown}p`;
+        } else if (spammerBlocked) {
+          subText = "Tak bisa saat stack!";
+        } else {
+          subText = "Siap dipakai!";
+        }
+
+        const dockStates = ["role-dock"];
+        if (state.hackerFreeTurn) dockStates.push("state-hacker");
+        else if (me.shieldActive) dockStates.push("state-shield");
+        else if (lockedGhoust) dockStates.push("state-locked");
+        else if (role.type === "passive") dockStates.push("state-passive");
+        else if (me.roleCooldown > 0 || spammerBlocked) dockStates.push("state-cooldown");
+        else if (canUse) dockStates.push("state-ready");
+        if (state.bountyTargetId === 0) dockStates.push("state-bounty");
+        dock.className = dockStates.join(" ");
 
         dock.innerHTML = `
-          <img src="${role.image}" alt="${role.name}" title="Lihat detail ${role.name}" id="role-info-img">
+          <img src="${role.image}" alt="${escapeHtml(role.name)}" title="Lihat detail ${escapeHtml(role.name)}" id="role-info-img">
           <div class="rd-info">
-            <strong>${role.name}${state.bountyTargetId === 0 ? " 🔒" : ""}</strong>
+            <strong>${escapeHtml(role.name)}${state.bountyTargetId === 0 ? " 🔒" : ""}</strong>
             <small>${subText}</small>
           </div>
           ${role.type !== "passive" ? `<button class="btn btn-sm ${canUse ? "btn-gold" : "btn-outline"}" id="btn-use-skill" ${canUse ? "" : "disabled"}>Skill</button>` : ""}
@@ -1371,8 +1621,7 @@
       const handEl = el("player-hand");
       if (handEl) {
         const n = me.hand.length;
-        const overlap = n <= 7 ? -16 : n <= 12 ? -30 : n <= 18 ? -42 : -52;
-        handEl.style.setProperty("--overlap", overlap + "px");
+        updateHandLayout(n, handEl);
         handEl.innerHTML = "";
         me.hand.forEach((c, i) => {
           const playable = state.turnIndex === 0 && !state.busy && !state.gameOver &&
@@ -1398,6 +1647,25 @@
       }
     }
 
+    function updateHandLayout(nOverride = null, handNode = null) {
+      const handEl = handNode || el("player-hand");
+      if (!handEl) return;
+      const n = nOverride !== null ? nOverride : (state.players[0]?.hand?.length || 0);
+      if (n <= 1) {
+        handEl.style.setProperty("--overlap", "0px");
+        return;
+      }
+      const vw = window.innerWidth;
+      const cw = vw <= 600 ? 58 : vw <= 900 ? 66 : 84;
+      const containerW = Math.max(240, handEl.clientWidth || vw - 36);
+      const pad = vw <= 600 ? 24 : 36;
+      const idealStep = (containerW - pad - cw) / (n - 1);
+      const minStep = vw <= 600 ? 22 : 24;
+      const maxStep = cw - 12;
+      const step = Math.max(minStep, Math.min(maxStep, idealStep));
+      handEl.style.setProperty("--overlap", Math.round(step - cw) + "px");
+    }
+
     function showRoleInfo(role) {
       const m = el("role-info-modal");
       if (!m) return;
@@ -1414,8 +1682,10 @@
       state.gameOver = false;
       state.startedAt = Date.now();
       state.roundNumber = 1;
+      state.turnStepsInRound = 0;
       state.pendingDraw = 0;
       state.pendingMinValue = 0;
+      state.lastAttackerIdx = null;
       state.direction = 1;
       state.bountyTargetId = null;
       state.bountyOwnerId = null;
@@ -1423,13 +1693,15 @@
       state.skillsUsedByHuman = 0;
       state.snapshots = {};
       state.jokerCooldownMap = {};
+      state.actionLog = [];
 
       initPlayers();
       state.drawPile = buildDeck();
       state.discardPile = [];
 
-      // Pick first non-wild starter card
-      let starterIdx = state.drawPile.findIndex(c => c.color !== "wild" && !isDrawGimmick(c));
+      // Pick a plain number starter card (1-6, 8-9) so Turn 1 never opens on a gimmick/swap/pass-all
+      let starterIdx = state.drawPile.findIndex(c => c.color !== "wild" && /^[1-689]$/.test(String(c.value)));
+      if (starterIdx === -1) starterIdx = state.drawPile.findIndex(c => c.color !== "wild" && !isDrawGimmick(c));
       if (starterIdx === -1) starterIdx = 0;
       const starter = state.drawPile.splice(starterIdx, 1)[0];
       state.discardPile.push(starter);
@@ -1479,6 +1751,46 @@
       UnoAudio.play("click");
       renderAll();
     };
+
+    const logBtn = el("btn-open-log");
+    const logModal = el("log-modal");
+    const logClose = el("log-close");
+    if (logBtn && logModal) {
+      logBtn.onclick = () => {
+        renderLogModal();
+        logModal.classList.add("open");
+      };
+    }
+    if (logClose && logModal) {
+      logClose.onclick = () => logModal.classList.remove("open");
+    }
+    if (logModal) {
+      logModal.addEventListener("click", (e) => {
+        if (e.target === logModal) logModal.classList.remove("open");
+      });
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (logModal?.classList.contains("open")) { logModal.classList.remove("open"); return; }
+      const riModal = el("role-info-modal");
+      if (riModal?.classList.contains("open")) { riModal.classList.remove("open"); return; }
+      const rsModal = el("role-switch-modal");
+      if (rsModal?.classList.contains("open")) { rsModal.classList.remove("open"); return; }
+      const chModal = el("choice-modal");
+      const chCancel = el("choice-cancel");
+      if (chModal?.classList.contains("open") && chCancel && chCancel.style.display !== "none") {
+        chCancel.click();
+      }
+    });
+
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (!state.gameOver) updateHandLayout();
+      }, 120);
+    });
 
     return { start, state, showRoleInfo };
   }

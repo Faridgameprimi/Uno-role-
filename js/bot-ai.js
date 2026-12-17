@@ -3,9 +3,9 @@
  * Difficulties: easy, normal, hard, super_hard, impossible
  * ========================================================= */
 (function () {
-  const { COLORS, drawValueOf, canPlayCard } = window.UnoDeck;
+  const { COLORS, GHOUST_OPTIONS, drawValueOf, canPlayCard } = window.UnoDeck;
 
-  function pickMostFrequentColor(hand, avoidZero = false) {
+  function pickMostFrequentColor(hand) {
     const counts = { red: 0, yellow: 0, green: 0, blue: 0 };
     for (const c of hand) {
       if (COLORS.includes(c.color)) counts[c.color] += 1;
@@ -15,6 +15,28 @@
       if (counts[col] > max) { max = counts[col]; best = col; }
     }
     return best;
+  }
+
+  function pickColorByCardCount(state, bot = null, allowWild = false, targetHandLen = 0) {
+    // Fair probability counting using only publicly discarded cards + bot's own hand
+    const remaining = { red: 35, yellow: 35, green: 35, blue: 35, wild: 24 };
+    const discard = Array.isArray(state.discardPile) ? state.discardPile : [];
+    for (const c of discard) {
+      if (remaining[c.color] !== undefined) remaining[c.color] = Math.max(0, remaining[c.color] - 1);
+    }
+    if (bot && Array.isArray(bot.hand)) {
+      for (const c of bot.hand) {
+        if (remaining[c.color] !== undefined) remaining[c.color] = Math.max(0, remaining[c.color] - 1);
+      }
+    }
+    const opts = (allowWild && targetHandLen >= 4 && remaining.wild >= 10) ? [...COLORS, "wild"] : [...COLORS];
+    const total = opts.reduce((s, col) => s + Math.max(0.5, remaining[col]), 0);
+    let r = Math.random() * total;
+    for (const col of opts) {
+      r -= Math.max(0.5, remaining[col]);
+      if (r <= 0) return col;
+    }
+    return opts.reduce((a, b) => remaining[a] >= remaining[b] ? a : b);
   }
 
   function thinkDelay(diff) {
@@ -30,7 +52,7 @@
 
   function pickCard(bot, state, diff) {
     const playable = bot.hand.filter(c =>
-      canPlayCard(c, state.topCard, state.activeColor, state.pendingDraw, state.pendingMinValue, false)
+      canPlayCard(c, state.topCard, state.activeColor, state.pendingDraw, state.pendingMinValue, !!state.hackerFreeTurn)
     );
     if (!playable.length) return null;
 
@@ -56,15 +78,16 @@
       if (dv > 0) score += dv * (diff === "normal" ? 1.5 : 3.2);
       if (card.color === "wild") score -= 4; // save wilds when normal card works
 
-      // Phamtom tries to steer towards exact 10 cards!
+      // Phamtom steers toward exact 10 cards (win active starting Round 2)
       if (bot.roleId === "phamtom") {
+        const activeNow = state.roundNumber >= 2;
         const diff10 = Math.abs(bot.hand.length - 10);
-        if (bot.hand.length === 11 && card.value !== "discard_all") score += 60;
+        if (bot.hand.length === 11 && card.value !== "discard_all") score += activeNow ? 60 : 18;
         if (bot.hand.length > 10 && card.value === "discard_all") {
           const left = bot.hand.length - sameColorCount;
-          if (left === 10) score += 120;
+          if (left === 10) score += activeNow ? 120 : 28;
         }
-        if (bot.hand.length < 10) score -= 5; // prefers drawing carefully
+        if (bot.hand.length < 10) score -= activeNow ? 5 : 2;
         score += (diff10 > 0 ? 1 : 0);
       }
 
@@ -77,12 +100,11 @@
           else score -= 18;
         }
         if (card.value === "0") {
-          // Only pass hands if bot has more cards than average
-          const avg = state.players.filter(p => !p.eliminated).reduce((s, p) => s + p.hand.length, 0) / Math.max(1, state.players.filter(p => !p.eliminated).length);
+          const aliveCount = Math.max(1, state.players.filter(p => !p.eliminated).length);
+          const avg = state.players.filter(p => !p.eliminated).reduce((s, p) => s + p.hand.length, 0) / aliveCount;
           score += (bot.hand.length > avg + 1) ? 20 : -12;
         }
-        if (state.pendingDraw > 0 && dv > 0) {
-          // Stack lower value first on Hard+, highest on Impossible when pushing Mercy knockout!
+        if (!state.hackerFreeTurn && state.pendingDraw > 0 && dv > 0) {
           score += (diff === "impossible") ? dv * 6 : -dv;
         }
         if (diff === "impossible" && nextP && nextP.hand.length + state.pendingDraw + dv >= state.mercyLimit) {
@@ -101,7 +123,6 @@
   function pickColor(bot, state, diff) {
     if (diff === "easy") return COLORS[Math.floor(Math.random() * COLORS.length)];
     if (diff === "impossible") {
-      // Pick color we have most AND opponents lack (for roulette / block!)
       const scores = { red: 0, yellow: 0, green: 0, blue: 0 };
       const nextIdx = state.getNextActiveIndex(state.turnIndex, state.direction);
       const nextP = state.players[nextIdx];
@@ -117,32 +138,93 @@
     return pickMostFrequentColor(bot.hand);
   }
 
-  function pickTarget(bot, state, diff, preferHighest = false) {
-    const rivals = state.players.filter(p => !p.eliminated && p.id !== bot.id);
+  function pickTarget(bot, state, diff, preferHighest = false, filterFn = null) {
+    const rivals = state.players.filter(p => !p.eliminated && p.id !== bot.id && (!filterFn || filterFn(p)));
     if (!rivals.length) return null;
     if (diff === "easy") return rivals[Math.floor(Math.random() * rivals.length)];
     rivals.sort((a, b) => preferHighest ? (b.hand.length - a.hand.length) : (a.hand.length - b.hand.length));
     return rivals[0];
   }
 
-  function pickGuessColor(target, state, diff) {
+  function pickGuessColor(target, state, diff, bot = null) {
     const allOpts = ["red", "yellow", "green", "blue", "wild"];
+    const present = allOpts.filter(c => target.hand.some(card => card.color === c));
+
     if (diff === "impossible") {
-      // Perfect card-tracking / omniscient deduction
-      const col = allOpts.find(c => target.hand.some(card => card.color === c));
-      return col || "red";
+      // Omniscient boss mode: picks randomly among colors target actually holds
+      if (present.length) return present[Math.floor(Math.random() * present.length)];
+      return "red";
     }
     if (diff === "super_hard") {
-      if (Math.random() < 0.72) {
-        const col = allOpts.find(c => target.hand.some(card => card.color === c));
-        if (col) return col;
+      // Reduced intuition peek (38%) + fair card-counting fallback
+      if (present.length && Math.random() < 0.38) {
+        return present[Math.floor(Math.random() * present.length)];
       }
+      return pickColorByCardCount(state, bot, true, target.hand.length);
     }
-    if (diff === "hard" && Math.random() < 0.45) {
-      const col = allOpts.find(c => target.hand.some(card => card.color === c));
-      if (col) return col;
+    if (diff === "hard") {
+      // 100% fair card-counting from discard pile + own hand (zero peeking!)
+      return pickColorByCardCount(state, bot, true, target.hand.length);
+    }
+    if (diff === "normal" && target.hand.length >= 5 && Math.random() < 0.16) {
+      return "wild";
     }
     return COLORS[Math.floor(Math.random() * COLORS.length)];
+  }
+
+  function pickGhoustOption(bot, state, diff) {
+    if (!GHOUST_OPTIONS.length) return null;
+    if (diff === "easy") {
+      return GHOUST_OPTIONS[Math.floor(Math.random() * GHOUST_OPTIONS.length)];
+    }
+
+    const byValue = (v) => GHOUST_OPTIONS.find(o => o.value === v);
+    const nextIdx = state.getNextActiveIndex(state.turnIndex, state.direction);
+    const nextP = state.players[nextIdx];
+    const threatLow = nextP && nextP.hand.length <= 3;
+
+    // Under an active draw stack: forge the strongest stack-answering card
+    if (state.pendingDraw > 0) {
+      if (state.pendingMinValue <= 4 && diff !== "impossible" && Math.random() < 0.35) {
+        return byValue("wild_rev4") || byValue("draw4") || GHOUST_OPTIONS[0];
+      }
+      return byValue("wild_draw10") || byValue("wild_draw6") || GHOUST_OPTIONS[0];
+    }
+
+    // Green Discard All synergy if bot holds >= 3 green cards (and isn't Phamtom trying to stay at 10)
+    const greenCount = bot.hand.filter(c => c.color === "green").length;
+    if (greenCount >= 3 && bot.roleId !== "phamtom" && Math.random() < 0.72) {
+      return byValue("discard_all");
+    }
+
+    // Push lethal KO or stop an UNO threat
+    if (threatLow) {
+      const pool = [byValue("wild_draw10"), byValue("wild_draw6"), byValue("wild_roulette"), byValue("skip_all")].filter(Boolean);
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    // Match existing color counts for color-utility options (Red +4, Blue +2, Yellow Skip All)
+    const redCount = bot.hand.filter(c => c.color === "red").length;
+    const blueCount = bot.hand.filter(c => c.color === "blue").length;
+    const yellowCount = bot.hand.filter(c => c.color === "yellow").length;
+    const weighted = [
+      { opt: byValue("wild_draw10"), w: diff === "impossible" ? 4 : 2 },
+      { opt: byValue("wild_draw6"), w: 2 },
+      { opt: byValue("wild_rev4"), w: 2 },
+      { opt: byValue("wild_roulette"), w: 2 },
+      { opt: byValue("draw4"), w: redCount >= 2 ? 3 : 1 },
+      { opt: byValue("draw2"), w: blueCount >= 2 ? 2 : 1 },
+      { opt: byValue("skip_all"), w: yellowCount >= 2 || bot.hand.length <= 3 ? 3 : 1 },
+      { opt: byValue("discard_all"), w: greenCount >= 2 ? 3 : 1 }
+    ].filter(x => x.opt);
+
+    const total = weighted.reduce((s, x) => s + x.w, 0);
+    let r = Math.random() * total;
+    for (const x of weighted) {
+      r -= x.w;
+      if (r <= 0) return x.opt;
+    }
+    return weighted[0].opt;
   }
 
   function shouldUseSkill(bot, state, diff) {
@@ -156,7 +238,7 @@
 
     switch (r.id) {
       case "hacker":
-        return !bot.hand.some(c => canPlayCard(c, state.topCard, state.activeColor, state.pendingDraw, state.pendingMinValue, false)) || bot.hand.length <= 2;
+        return !state.hackerFreeTurn && (!bot.hand.some(c => canPlayCard(c, state.topCard, state.activeColor, state.pendingDraw, state.pendingMinValue, false)) || bot.hand.length <= 2);
       case "shield":
         return !bot.shieldActive && (state.pendingDraw > 0 || diff === "hard" || diff === "super_hard" || diff === "impossible");
       case "nezam": {
@@ -172,18 +254,26 @@
         const cnt = bot.hand.filter(c => c.color === state.activeColor).length;
         return cnt >= 2 && state.pendingDraw === 0;
       }
-      case "rewind":
-        return !!state.snapshots[bot.id] && bot.hand.length > state.snapshots[bot.id].myCount + 2;
+      case "rewind": {
+        const snap = state.snapshots[bot.id];
+        const snapMe = snap && Array.isArray(snap.players) ? snap.players.find(x => x.id === bot.id) : null;
+        return !!snapMe && bot.hand.length > snapMe.hand.length + 2;
+      }
       case "andiko":
-        return !bot.andikoCopied;
+        return !bot.andikoCopied && state.players.some(op =>
+          !op.eliminated && op.id !== bot.id && op.roleId && op.roleId !== "andiko" &&
+          !(window.UnoRoles.getRole(op.roleId).requiresWin && !bot.ghoustUnlocked)
+        );
       case "whitejack":
       case "blackjack":
       case "purplejack":
         return bot.hand.length >= 2;
       case "bounty":
         return true;
-      case "time_assasin":
-        return state.players.some(p => !p.eliminated && p.id !== bot.id && p.hand.length <= 4);
+      case "time_assasin": {
+        const targetCount = Math.min(state.startCards, Math.max(1, state.mercyLimit - 1));
+        return state.players.some(p => !p.eliminated && p.id !== bot.id && p.hand.length < targetCount && p.hand.length <= 4);
+      }
       case "ghoust":
         return bot.hand.length >= 2;
       default:
@@ -191,5 +281,14 @@
     }
   }
 
-  window.UnoBotAI = { thinkDelay, pickCard, pickColor, pickTarget, pickGuessColor, shouldUseSkill, pickMostFrequentColor };
+  window.UnoBotAI = {
+    thinkDelay,
+    pickCard,
+    pickColor,
+    pickTarget,
+    pickGuessColor,
+    pickGhoustOption,
+    shouldUseSkill,
+    pickMostFrequentColor
+  };
 })();

@@ -62,13 +62,13 @@
     {
       id: "spammer",
       name: "Spammer",
-      cooldown: 1,
-      cdLabel: "1 pusingan",
+      cooldown: 2,
+      cdLabel: "2 pusingan",
       type: "active",
       accent: "#ff48ac",
       image: "assets/roles/spammer.png",
       short: "Spam semua kartu warna sama",
-      desc: "Setiap 1 pusingan, pilih 1 warna yang cocok dengan kartu meja lalu letakkan SEMUA kartu warna tersebut sekaligus (gimmick dinonaktifkan)."
+      desc: "Setiap 2 pusingan (saat tidak ada stack serangan aktif), pilih 1 warna yang cocok dengan kartu meja lalu letakkan SEMUA kartu warna tersebut sekaligus (gimmick dinonaktifkan)."
     },
     {
       id: "rewind",
@@ -90,7 +90,7 @@
       accent: "#48f2ca",
       image: "assets/roles/andiko.png",
       short: "Copy role salah satu player",
-      desc: "Salin role & skill dari pemain/bot lain di meja! Bisa digunakan langsung tanpa cooldown untuk berubah menjadi role mereka."
+      desc: "Salin role & skill dari pemain/bot lain di meja (kecuali role yang belum terbuka). Role aktif yang disalin mulai dengan cooldown setengah (dibulatkan ke atas)."
     },
     {
       id: "whitejack",
@@ -101,7 +101,7 @@
       accent: "#f0f4ff",
       image: "assets/roles/whitejack.png",
       short: "Teka kartu: Benar -4, Salah +4",
-      desc: "Pilih target lawan dan tebak 1 warna di tangannya. BENAR: buang 4 kartu dari tanganmu! SALAH: ambil 4 kartu dari deck!"
+      desc: "Pilih target lawan dan tebak 1 warna di tangannya. BENAR: buang hingga 4 kartu terlemah dari tanganmu! SALAH: ambil 4 kartu dari deck!"
     },
     {
       id: "blackjack",
@@ -123,7 +123,7 @@
       accent: "#d280ff",
       image: "assets/roles/purplejack.png",
       short: "Teka kartu: Benar beri 4 kartu",
-      desc: "Pilih target lawan dan tebak 1 warna di tangannya. BENAR: berikan 4 kartu dari tanganmu ke target! SALAH: ambil 4 kartu dari target!"
+      desc: "Pilih target lawan dan tebak 1 warna di tangannya. BENAR: berikan hingga 4 kartu terlemahmu ke target (terkena Bounty & Shield)! SALAH: ambil 4 kartu acak dari target!"
     },
     {
       id: "bounty",
@@ -145,7 +145,7 @@
       accent: "#ff5c70",
       image: "assets/roles/time_assasin.png",
       short: "Reset semua lawan ke kartu awal",
-      desc: "Ulang jumlah kartu SEMUA pemain/bot lain kembali ke kartu awal permainan, sedangkan kartu di tanganmu TIDAK berubah!"
+      desc: "Ulang jumlah kartu lawan yang di bawah kartu awal kembali ke kartu awal (maks. Limit Mercy - 1). Lawan di atas batas dan kartumu sendiri TIDAK berubah!"
     },
     {
       id: "phamtom",
@@ -156,7 +156,7 @@
       accent: "#7ce8f2",
       image: "assets/roles/phamtom.png",
       short: "Tepat 10 kartu = MENANG",
-      desc: "Passive OP! Jika jumlah kartu di tanganmu tepat 10 kartu (setelah bermain/menarik kartu), kamu langsung dinyatakan MENANG!"
+      desc: "Passive OP! Mulai Pusingan 2, jika jumlah kartu di tanganmu tepat 10 kartu (setelah bermain/menarik kartu), kamu langsung dinyatakan MENANG!"
     },
     {
       id: "joker",

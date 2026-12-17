@@ -3,9 +3,32 @@
  * ========================================================= */
 (function () {
   const AVATARS = ["👑", "😎", "🔥", "🎮", "🥷", "👻", "🦊", "🐉", "⚡", "🃏"];
+  const DIFF_LABELS = {
+    easy: "Easy",
+    normal: "Normal",
+    hard: "Hard",
+    super_hard: "Super Hard",
+    impossible: "Impossible"
+  };
   let selectedAvatar = AVATARS[0];
+  let profileAvatar = AVATARS[0];
 
   function el(id) { return document.getElementById(id); }
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function roleTypeBadge(type) {
+    const t = String(type || "active").toLowerCase();
+    const label = t === "reaction" ? "Reaction" : (t === "passive" ? "Passive" : "Active");
+    return `<span class="rt-type type-${t}">${label}</span>`;
+  }
 
   function toast(msg, kind = "") {
     const box = el("toast-container");
@@ -24,9 +47,9 @@
     if (!chip) return;
     const wr = u.stats.matches ? Math.round((u.stats.wins / u.stats.matches) * 100) : 0;
     chip.innerHTML = `
-      <div class="avatar-circle">${u.avatar}</div>
+      <div class="avatar-circle">${escapeHtml(u.avatar)}</div>
       <div class="meta">
-        <strong>${u.displayName}</strong>
+        <strong>${escapeHtml(u.displayName)}</strong>
         <small>${u.isGuest ? "Akun Tamu • Klik Login" : `${u.stats.wins} Menang (${wr}%)`}</small>
       </div>
     `;
@@ -61,10 +84,11 @@
       } else {
         histBody.innerHTML = u.history.slice(0, 8).map(h => {
           const rName = h.roleId ? UnoRoles.getRole(h.roleId).name : "No Mercy";
+          const dLabel = DIFF_LABELS[h.difficulty] || escapeHtml(h.difficulty);
           return `<tr>
             <td>${h.mode === "uno_role" ? "UNO Role" : "No Mercy"}</td>
-            <td>${rName}</td>
-            <td>${h.difficulty}</td>
+            <td>${escapeHtml(rName)}</td>
+            <td>${dLabel}</td>
             <td>${h.won ? '<span class="badge-win">MENANG</span>' : (h.knockedOut ? '<span class="badge-lose">KO</span>' : '<span class="badge-lose">KALAH</span>')}</td>
           </tr>`;
         }).join("");
@@ -81,7 +105,7 @@
         lbBody.innerHTML = list.slice(0, 8).map((p, i) => `
           <tr>
             <td>#${i + 1}</td>
-            <td>${p.avatar} ${p.displayName}</td>
+            <td>${escapeHtml(p.avatar)} ${escapeHtml(p.displayName)}</td>
             <td><strong>${p.wins}</strong></td>
             <td>${p.winRate}%</td>
           </tr>
@@ -103,7 +127,6 @@
         UnoStorage.saveSettings({ [key]: parsed });
         UnoAudio.refreshSettings();
         renderSettingsPills();
-        renderRoleGallery();
       };
     });
 
@@ -124,16 +147,17 @@
     const wonEver = UnoStorage.hasWonEver();
     grid.innerHTML = UnoRoles.ROLES.map(r => {
       const locked = r.requiresWin && !wonEver;
-      const selected = s.selectedRole === r.id;
+      const selected = s.selectedRole === r.id && !locked;
       return `
-        <div class="role-tile ${selected ? "selected" : ""} ${locked ? "locked" : ""}" data-role="${r.id}">
+        <div class="role-tile ${selected ? "selected" : ""} ${locked ? "locked" : ""}" data-role="${escapeHtml(r.id)}" aria-disabled="${locked ? "true" : "false"}">
           ${locked ? `<span class="lock-badge">🔒 Win 1x</span>` : ""}
-          <img src="${r.image}" alt="${r.name}">
+          <img src="${escapeHtml(r.image)}" alt="${escapeHtml(r.name)}">
           <div class="rt-name">
-            <strong>${r.name}</strong>
-            <span class="rt-cd">${r.cdLabel}</span>
+            <strong>${escapeHtml(r.name)}</strong>
+            <span class="rt-cd">${escapeHtml(r.cdLabel)}</span>
           </div>
-          <p>${r.desc}</p>
+          <div class="rt-meta">${roleTypeBadge(r.type)}</div>
+          <p>${escapeHtml(r.desc)}</p>
         </div>
       `;
     }).join("");
@@ -141,10 +165,29 @@
     grid.querySelectorAll("[data-role]").forEach(tile => {
       tile.onclick = () => {
         const rid = tile.dataset.role;
+        const role = UnoRoles.getRole(rid);
+        if (role.requiresWin && !UnoStorage.hasWonEver()) {
+          UnoAudio.play("error");
+          toast("🔒 Menang minimal 1 match dulu untuk membuka role Ghoust!", "danger");
+          return;
+        }
         UnoAudio.play("click");
         UnoStorage.saveSettings({ selectedRole: rid });
-        toast(`Role dipilih: ${UnoRoles.getRole(rid).name}!`);
+        toast(`Role dipilih: ${role.name}!`);
         renderRoleGallery();
+      };
+    });
+  }
+
+  function buildAvatarPicker(container, activeAv, onPick) {
+    if (!container) return;
+    container.innerHTML = AVATARS.map(a => `<button type="button" class="avatar-opt ${a === activeAv ? "active" : ""}" data-av="${escapeHtml(a)}">${escapeHtml(a)}</button>`).join("");
+    container.querySelectorAll("[data-av]").forEach(b => {
+      b.onclick = () => {
+        const av = b.dataset.av;
+        container.querySelectorAll(".avatar-opt").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        onPick(av);
       };
     });
   }
@@ -152,58 +195,81 @@
   function initAuthModal() {
     const modal = el("auth-modal");
     if (!modal) return;
-    const avPicker = el("avatar-picker");
-    if (avPicker) {
-      avPicker.innerHTML = AVATARS.map((a, i) => `<button type="button" class="avatar-opt ${i === 0 ? "active" : ""}" data-av="${a}">${a}</button>`).join("");
-      avPicker.querySelectorAll("[data-av]").forEach(b => {
-        b.onclick = () => {
-          selectedAvatar = b.dataset.av;
-          avPicker.querySelectorAll(".avatar-opt").forEach(x => x.classList.remove("active"));
-          b.classList.add("active");
-        };
-      });
-    }
+    buildAvatarPicker(el("avatar-picker"), selectedAvatar, (av) => { selectedAvatar = av; });
 
     const tabLogin = el("tab-login");
     const tabReg = el("tab-register");
+    const tabProf = el("tab-profile");
     const formLogin = el("form-login");
     const formReg = el("form-register");
+    const formProf = el("form-profile");
     const msg = el("auth-msg");
 
     function switchTab(mode) {
       if (msg) { msg.textContent = ""; msg.className = "form-msg"; }
-      tabLogin.classList.toggle("active", mode === "login");
-      tabReg.classList.toggle("active", mode === "register");
-      formLogin.style.display = mode === "login" ? "block" : "none";
-      formReg.style.display = mode === "register" ? "block" : "none";
+      const u = UnoStorage.getCurrentUser();
+      if (tabLogin) tabLogin.classList.toggle("active", mode === "login");
+      if (tabReg) tabReg.classList.toggle("active", mode === "register");
+      if (tabProf) {
+        tabProf.style.display = u.isGuest ? "none" : "";
+        tabProf.classList.toggle("active", mode === "profile");
+      }
+      if (formLogin) formLogin.style.display = mode === "login" ? "block" : "none";
+      if (formReg) formReg.style.display = mode === "register" ? "block" : "none";
+      if (formProf) {
+        formProf.style.display = mode === "profile" ? "block" : "none";
+        if (mode === "profile" && !u.isGuest) {
+          const pn = el("prof-name");
+          if (pn) pn.value = u.displayName || "";
+          profileAvatar = u.avatar || AVATARS[0];
+          buildAvatarPicker(el("prof-avatar-picker"), profileAvatar, (av) => { profileAvatar = av; });
+        }
+      }
     }
-    tabLogin.onclick = () => switchTab("login");
-    tabReg.onclick = () => switchTab("register");
+    if (tabLogin) tabLogin.onclick = () => switchTab("login");
+    if (tabReg) tabReg.onclick = () => switchTab("register");
+    if (tabProf) tabProf.onclick = () => switchTab("profile");
 
-    const openAuth = () => { modal.classList.add("open"); switchTab("login"); };
+    const openAuth = () => {
+      const u = UnoStorage.getCurrentUser();
+      modal.classList.add("open");
+      switchTab(u.isGuest ? "login" : "profile");
+    };
+    const closeAuth = () => modal.classList.remove("open");
+
     const btnOpen = el("btn-open-auth");
     if (btnOpen) btnOpen.onclick = openAuth;
     const chip = el("user-chip");
     if (chip) chip.onclick = openAuth;
-    el("auth-close").onclick = () => modal.classList.remove("open");
+    const btnClose = el("auth-close");
+    if (btnClose) btnClose.onclick = closeAuth;
 
-    formLogin.onsubmit = async (e) => {
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeAuth();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && modal.classList.contains("open")) closeAuth();
+    });
+
+    if (formLogin) formLogin.onsubmit = async (e) => {
       e.preventDefault();
       const res = await UnoStorage.login({
         username: el("login-user").value,
         password: el("login-pass").value
       });
       if (!res.ok) {
-        msg.textContent = res.msg; msg.className = "form-msg"; UnoAudio.play("error"); return;
+        if (msg) { msg.textContent = res.msg; msg.className = "form-msg"; }
+        UnoAudio.play("error");
+        return;
       }
       UnoAudio.play("skill");
       toast(`Selamat datang kembali, ${res.user.displayName}!`);
-      modal.classList.remove("open");
+      closeAuth();
       renderUserBar();
       renderRoleGallery();
     };
 
-    formReg.onsubmit = async (e) => {
+    if (formReg) formReg.onsubmit = async (e) => {
       e.preventDefault();
       const res = await UnoStorage.register({
         username: el("reg-user").value,
@@ -212,13 +278,32 @@
         avatar: selectedAvatar
       });
       if (!res.ok) {
-        msg.textContent = res.msg; msg.className = "form-msg"; UnoAudio.play("error"); return;
+        if (msg) { msg.textContent = res.msg; msg.className = "form-msg"; }
+        UnoAudio.play("error");
+        return;
       }
       UnoAudio.play("win");
       toast(`Akun ${res.user.displayName} berhasil dibuat!`);
-      modal.classList.remove("open");
+      closeAuth();
       renderUserBar();
       renderRoleGallery();
+    };
+
+    if (formProf) formProf.onsubmit = (e) => {
+      e.preventDefault();
+      const res = UnoStorage.updateProfile({
+        displayName: el("prof-name").value,
+        avatar: profileAvatar
+      });
+      if (!res.ok) {
+        if (msg) { msg.textContent = res.msg; msg.className = "form-msg"; }
+        UnoAudio.play("error");
+        return;
+      }
+      UnoAudio.play("skill");
+      toast("Profil berhasil diperbarui!");
+      closeAuth();
+      renderUserBar();
     };
 
     const btnLogout = el("btn-logout-nav");
@@ -251,6 +336,7 @@
         toast(res.msg, res.ok ? "" : "danger");
         renderUserBar();
         renderRoleGallery();
+        e.target.value = "";
       };
       reader.readAsText(f);
     };
