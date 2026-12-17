@@ -24,3 +24,10 @@
 - Heartbeat dan keputusan forfeit berjalan melalui host-authoritative match. Jika host sendiri menutup browser/perangkat, tidak ada server game terpisah yang dapat melanjutkan adjudikasi match.
 - Spectator setelah kalah menggunakan tampilan board match yang tetap tersinkron; fitur pencarian profil global dengan halaman statistik khusus belum dibuat sebagai halaman terpisah.
 - Penggantian password dan upload foto memerlukan akun Supabase online.
+
+## Liquid Glass UI Refresh (2026-12-17)
+- Refreshed the shared visual system with a dark navy palette and cyan/blue accents.
+- Added translucent glass surfaces, softer borders, deeper layered shadows, and restrained hover transitions.
+- Updated lobby hero, mode cards, profile/rank panels, room creation, waiting room, chat, and modal surfaces.
+- Refined the game HUD, felt table, center discard area, and player controls while retaining existing DOM IDs and game logic.
+- Added responsive adjustments and reduced-motion support.
