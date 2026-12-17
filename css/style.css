@@ -900,3 +900,10 @@ body.lobby-body::before { opacity:.018 !important; }
   .setting-group { padding:12px !important; }
 }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; transition:none !important; animation:none !important; } }
+
+/* Warm liquid glass lobby */
+:root{--brass:#e58a3a;--brass-bright:#ffc58e;--brass-soft:rgba(242,157,91,.16);--steel:#e8cbb4}
+.btn-brass,.btn-emerald,.btn-vermilion{background:linear-gradient(135deg,rgba(255,190,139,.32),rgba(255,244,233,.1))!important;border:1px solid rgba(255,219,190,.55)!important;color:#fff8f1!important;backdrop-filter:blur(18px)}
+.panel,.career-card,.mode-card{backdrop-filter:blur(18px);border-color:rgba(255,244,233,.18)}
+
+.quick-tutorial{margin:26px 0}.tutorial-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.tutorial-grid article{padding:14px;border:1px solid rgba(255,245,236,.16);border-radius:15px;background:rgba(255,245,236,.045)}.tutorial-grid b{color:#ffc58e;font-size:13px}.tutorial-grid p{font-size:12px;line-height:1.6;color:var(--ivory-dim);margin-top:7px}@media(max-width:720px){.tutorial-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

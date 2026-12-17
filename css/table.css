@@ -594,3 +594,73 @@ body.lobby-body::before { opacity:.018 !important; }
   .setting-group { padding:12px !important; }
 }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; transition:none !important; animation:none !important; } }
+
+
+/* ===== Orange / ivory liquid-glass redesign ===== */
+:root{
+ --brass:#e58a3a;--brass-bright:#ffc58e;--brass-soft:rgba(242,157,91,.16);
+ --steel:#e8cbb4;--line:rgba(255,244,233,.19);--line-strong:rgba(255,190,137,.48);
+ --felt-center:#81502f;--felt-edge:#3a2118;
+}
+body,body.table-body{background:radial-gradient(ellipse at 50% 0%,#57331f 0%,#17100d 72%);color:#fff8f1}
+.btn,.pill,.hud-pill,.role-dock,.turn-timer-box,.draw-pile-btn,.dir-badge,.active-color-pill{
+ backdrop-filter:blur(18px) saturate(145%);-webkit-backdrop-filter:blur(18px) saturate(145%);
+}
+.btn-brass,.btn-emerald,.btn-vermilion{background:linear-gradient(135deg,rgba(255,190,139,.36),rgba(255,244,233,.12))!important;color:#fff8f1!important;border:1px solid rgba(255,219,190,.58)!important;box-shadow:inset 0 1px rgba(255,255,255,.32),0 8px 25px rgba(0,0,0,.18)}
+.btn-ghost,.btn-outline,.pill,.hud-pill{background:rgba(255,246,237,.075)!important;border:1px solid rgba(255,245,236,.18)!important;color:#fff5eb!important}
+.btn-glass{background:rgba(255,246,237,.12);border:1px solid rgba(255,245,236,.32);color:#fff8f1;border-radius:14px;backdrop-filter:blur(22px)}
+.table-body{height:100dvh;overflow:hidden}
+.table-hud{background:rgba(30,19,13,.38);border-bottom:1px solid rgba(255,244,233,.14);backdrop-filter:blur(24px)}
+.arena-wrap{padding:clamp(5px,1.2vw,14px);align-items:center}
+.table-felt{
+ width:min(94vw,1100px);height:min(78dvh,720px);aspect-ratio:1.58/1;
+ border-radius:50%;overflow:hidden;position:relative;
+ background:
+ radial-gradient(ellipse at 50% 43%,rgba(255,255,255,.09),transparent 55%),
+ repeating-linear-gradient(2deg,rgba(255,255,255,.018) 0 2px,rgba(0,0,0,.025) 3px 5px),
+ radial-gradient(ellipse at center,#98613d 0%,#68402a 57%,#3b241a 76%,#24150f 100%);
+ border:clamp(8px,1.2vw,16px) solid #75472e;
+ box-shadow:inset 0 0 0 2px rgba(255,213,174,.32),inset 0 0 55px rgba(0,0,0,.46),0 25px 65px rgba(0,0,0,.55),0 0 0 3px rgba(255,224,199,.12);
+}
+.table-felt:before{content:"";position:absolute;inset:1.6%;border:1px solid rgba(255,224,196,.2);border-radius:50%;pointer-events:none}
+.table-watermark{color:rgba(255,239,222,.14)}
+.seat-center{z-index:2}
+.center-ring{background:rgba(31,20,14,.2);border:1px solid rgba(255,238,219,.22);border-radius:50%;backdrop-filter:blur(5px)}
+.dir-badge,.active-color-pill,.last-log{background:rgba(255,245,235,.12);border:1px solid rgba(255,245,235,.22);color:#fff7ef;backdrop-filter:blur(16px);border-radius:14px}
+.last-log{position:fixed;left:16px;bottom:16px;z-index:40;max-width:min(310px,38vw);text-align:left;padding:9px 13px}
+.turn-direction{position:absolute;top:15%;left:50%;transform:translateX(-50%);font-size:clamp(10px,1vw,13px);padding:6px 12px;border-radius:99px;background:rgba(255,248,240,.1);border:1px solid rgba(255,255,255,.18);color:#fff6ed;white-space:nowrap}
+.player-controls{background:rgba(255,248,241,.09);border:1px solid rgba(255,244,232,.18);border-radius:18px;padding:7px 10px;backdrop-filter:blur(24px);box-shadow:0 8px 28px rgba(0,0,0,.2)}
+.player-controls .btn{min-height:34px}
+.event-feed{position:fixed;z-index:35;left:14px;bottom:70px;width:min(260px,31vw);max-height:120px;overflow:hidden;padding:9px 11px;border:1px solid rgba(255,245,236,.2);border-radius:15px;background:rgba(25,17,13,.34);backdrop-filter:blur(20px);font-size:11px;color:#fff4e9}
+.event-feed strong{display:block;color:#ffc58e;margin-bottom:4px}
+.event-feed-line{padding:3px 0;border-top:1px solid rgba(255,255,255,.08);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-chat-drawer{right:14px;left:auto;bottom:14px;background:rgba(34,23,17,.62);border:1px solid rgba(255,245,236,.22);backdrop-filter:blur(24px);border-radius:18px}
+.glass-settings{background:rgba(47,31,22,.82);border:1px solid rgba(255,245,236,.24);backdrop-filter:blur(28px);border-radius:22px}
+.settings-hint{font-size:12px;color:#e7d5c7;margin-bottom:10px}
+.glass-setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.1);font-size:13px}
+.glass-setting-row input[type=range]{max-width:48%}
+#game-settings-resume{width:100%;margin-top:15px}
+@media (orientation:portrait) and (max-width:900px){
+ body.table-body{overflow:hidden}
+ body.table-body:after{content:"Putar HP ke posisi landscape untuk bermain";position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;text-align:center;padding:28px;background:rgba(30,19,13,.96);color:#fff4e9;font-weight:800;font-size:18px}
+ .table-hud,.arena-wrap,.modal-backdrop,.event-feed,.mp-chat-drawer{visibility:hidden}
+}
+@media (max-width:900px) and (orientation:landscape){
+ .table-hud{padding:3px 7px;min-height:32px}
+ .table-hud .btn{font-size:10px;padding:5px 8px}
+ .arena-wrap{padding:3px}
+ .table-felt{width:94vw;height:calc(100dvh - 46px);max-height:none;aspect-ratio:unset;border-width:7px}
+ .seat-bottom{bottom:2.5%;width:88%}
+ .player-controls{padding:4px 7px;gap:5px}
+ .player-hand{max-height:24dvh}
+ .player-hand .playing-card{max-height:22dvh}
+ .event-feed{left:8px;bottom:43px;width:190px;max-height:62px;font-size:9px}
+ .last-log{left:8px;bottom:8px;font-size:9px;padding:5px 8px}
+ .mp-chat-drawer{right:8px;bottom:8px;width:min(270px,38vw)}
+ .turn-direction{top:10%;font-size:9px}
+}
+@media (min-width:901px){
+ .table-felt{width:min(90vw,1180px);height:min(78dvh,780px)}
+ .seat-bottom{width:74%;bottom:4%}
+ .player-controls{justify-content:center;gap:12px}
+}
