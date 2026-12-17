@@ -154,7 +154,7 @@ window.UnoAuthUI = (function () {
             <button class="modal-close" type="button" id="db-close">×</button>
           </div>
           <div class="helper-note">
-            Untuk deploy Netlify, cukup isi <code>SUPABASE_URL</code> dan <code>SUPABASE_ANON_KEY</code> di Environment Variables Netlify — otomatis terdeteksi via <code>/api/config</code>. Form di bawah hanya untuk override cepat di browser ini.
+            Untuk deploy Vercel, isi <code>SUPABASE_URL</code> dan <code>SUPABASE_ANON_KEY</code> di Project Settings → Environment Variables. Konfigurasi akan terdeteksi otomatis melalui <code>/api/config</code>. Form di bawah hanya untuk override cepat di browser ini.
           </div>
           <div class="field"><label>Supabase Project URL</label><input id="db-url" placeholder="https://xxxx.supabase.co"></div>
           <div class="field"><label>Supabase Anon Public Key</label><input id="db-key" placeholder="eyJhbGciOi..."></div>

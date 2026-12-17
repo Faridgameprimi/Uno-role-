@@ -2,7 +2,7 @@
  * Runtime Supabase Configuration Loader
  * Urutan prioritas:
  * 1) Override tersimpan di browser (tombol DB di navbar)
- * 2) Netlify Serverless Function: /api/config
+ * 2) Vercel / Netlify Serverless Function: /api/config
  * 3) Fallback inline di bawah (opsional untuk GitHub Pages statis)
  * ===================================================================== */
 window.UNO_CONFIG_FALLBACK = {
@@ -55,7 +55,7 @@ window.UnoConfig = (function () {
             cached = {
               supabaseUrl: clean(data.supabaseUrl).replace(/\/+$/, '').replace(/\/rest\/v1$/i, ''),
               supabaseAnonKey: clean(data.supabaseAnonKey),
-              source: data.source || 'netlify-env'
+              source: data.source || 'server-env'
             };
             return cached;
           }
