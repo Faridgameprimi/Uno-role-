@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UNO Role (By Mrfarid)</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/cards.css">
+  <link rel="stylesheet" href="css/table.css">
+</head>
+<body class="table-body">
+
+  <!-- Top Compact HUD -->
+  <header class="table-hud">
+    <div class="hud-left">
+      <a href="index.html" class="btn btn-ghost btn-sm">← Lobby</a>
+      <span class="hud-pill gold hud-hide-sm">🎭 MODE UNO ROLE</span>
+      <span class="hud-pill" id="hud-round">Pusingan 1</span>
+      <span class="hud-pill cyan hud-hide-sm" id="hud-diff">Bot: Normal</span>
+      <span class="hud-pill danger hud-hide-sm" id="hud-mercy">Limit: 24</span>
+    </div>
+    <div class="hud-right">
+      <button class="btn btn-outline btn-sm" id="btn-pick-role-ingame">🎭 Ganti Role</button>
+      <button class="btn btn-ghost btn-sm" id="btn-toggle-sfx">🔊 SFX</button>
+      <button class="btn btn-ghost btn-sm" id="btn-toggle-music">🎵 Musik</button>
+      <button class="btn btn-outline btn-sm" id="btn-restart-top">↻ Ulang</button>
+    </div>
+  </header>
+
+  <!-- Tabletop Felt Arena -->
+  <main class="arena-wrap">
+    <section class="table-felt" id="table-felt">
+      <div class="table-watermark">UNO ROLE • MRFARID</div>
+
+      <div class="seat-top" id="seat-top"></div>
+      <div class="seat-left" id="seat-left"></div>
+
+      <div class="seat-center">
+        <div class="stack-banner" id="stack-banner"></div>
+        <div class="center-ring color-red" id="center-ring">
+          <div class="dir-badge" id="dir-badge">↻ Searah Jarum Jam</div>
+          <button class="draw-pile-btn" id="draw-pile-btn" title="Tarik kartu dari deck">
+            <img src="assets/cards/back.png" alt="Deck">
+            <span class="deck-count-tag" id="deck-count-tag">0</span>
+          </button>
+          <div class="discard-pile" id="discard-pile"></div>
+          <div class="active-color-pill red" id="active-color-pill">Merah</div>
+        </div>
+        <div class="last-log" id="last-log">Memulai permainan...</div>
+      </div>
+
+      <div class="seat-right" id="seat-right"></div>
+
+      <div class="seat-bottom">
+        <div class="player-controls">
+          <div class="turn-timer-box" id="turn-timer-box" title="Timer Giliran">
+            <svg class="timer-ring" viewBox="0 0 28 28">
+              <circle class="bg" cx="14" cy="14" r="11"></circle>
+              <circle class="fg" id="turn-timer-fg" cx="14" cy="14" r="11"></circle>
+            </svg>
+            <span class="timer-num" id="turn-timer-num">25</span>
+          </div>
+          <span class="hud-pill" id="turn-indicator">GILIRANMU!</span>
+          <span class="hud-pill" id="player-count-pill">Kartumu: 0 / 24</span>
+          <div class="role-dock" id="role-dock"></div>
+          <button class="btn btn-ghost btn-sm" id="btn-sort-hand" title="Rapikan Kartu">⇅ Rapikan</button>
+        </div>
+        <div class="player-hand" id="player-hand"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Choice / Skill Timer Modal -->
+  <div class="modal-backdrop" id="choice-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="choice-title">Pilih</h3>
+        <button class="btn btn-ghost btn-sm" id="choice-cancel">Batal</button>
+      </div>
+      <div class="skill-timer-bar-wrap"><div class="skill-timer-bar" id="skill-timer-bar"></div></div>
+      <p id="choice-desc" style="font-size:13.5px;color:var(--muted);margin-bottom:14px;"></p>
+      <div id="choice-body"></div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div class="modal-backdrop" id="gameover-modal">
+    <div class="modal wide">
+      <div class="modal-head">
+        <h3 id="go-title">Selesai!</h3>
+      </div>
+      <p id="go-sub" style="color:var(--muted);margin-bottom:14px;"></p>
+      <div class="stat-row" id="go-stats"></div>
+      <table class="clean-table" style="margin-bottom:18px;">
+        <thead><tr><th>Rank</th><th>Pemain</th><th>Role</th><th>Kartu</th></tr></thead>
+        <tbody id="go-ranks"></tbody>
+      </table>
+      <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
+        <a href="index.html" class="btn btn-outline">🏠 Kembali ke Lobby</a>
+        <button class="btn btn-gold" id="btn-rematch">🔁 Main Lagi</button>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- Role Info Modal -->
+  <div class="modal-backdrop" id="role-info-modal">
+    <div class="modal">
+      <div class="modal-head"><h3 id="ri-name">Role</h3><button class="modal-close" id="ri-close">×</button></div>
+      <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;">
+        <img id="ri-img" src="" alt="" style="width:130px;border-radius:10px;border:1px solid var(--border);">
+        <div style="flex:1;min-width:180px;">
+          <div class="hud-pill gold" id="ri-cd" style="margin-bottom:10px;">Cooldown</div>
+          <p id="ri-desc" style="line-height:1.6;color:#d6e6e0;font-size:14px;"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Role Switcher Modal -->
+  <div class="modal-backdrop" id="role-switch-modal">
+    <div class="modal wide">
+      <div class="modal-head">
+        <h3>Ganti Role (Mulai Ulang Match)</h3>
+        <button class="modal-close" onclick="document.getElementById('role-switch-modal').classList.remove('open')">×</button>
+      </div>
+      <div class="role-grid" id="role-switch-grid"></div>
+    </div>
+  </div>
+
+
+  <div class="fx-overlay" id="fx-overlay"></div>
+  <div class="action-callout" id="action-callout"><strong></strong><span></span></div>
+  <div class="toast-container" id="toast-container"></div>
+  <canvas id="confetti-canvas"></canvas>
+
+  <script src="js/storage.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/roles.js"></script>
+  <script src="js/deck.js"></script>
+  <script src="js/bot-ai.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/uno-role.js"></script>
+</body>
+</html>
