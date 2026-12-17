@@ -390,3 +390,48 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   outline: 2px solid rgba(120, 201, 255, .85);
   outline-offset: 2px;
 }
+
+/* LIQUID GLASS ARENA — table-focused visual refresh */
+body.table-body {
+  background:radial-gradient(900px 620px at 50% 35%,rgba(24,101,121,.18),transparent 68%),linear-gradient(180deg,#070D19,#081321 58%,#060B14);
+}
+.table-hud {
+  background:rgba(7,14,27,.76);
+  border-bottom:1px solid rgba(180,220,255,.14);
+  box-shadow:0 12px 38px rgba(0,0,0,.24);
+  backdrop-filter:blur(24px) saturate(150%); -webkit-backdrop-filter:blur(24px) saturate(150%);
+}
+.hud-pill { background:rgba(150,195,235,.075); border-color:rgba(183,216,255,.18); color:#DCEBFA; }
+.hud-pill.gold { color:#B9F3FF; border-color:rgba(103,217,245,.38); }
+.arena-wrap { background:transparent; }
+.table-felt {
+  border:1px solid rgba(129,219,231,.28);
+  border-radius:34px;
+  background:radial-gradient(ellipse at 50% 42%,rgba(23,99,105,.78),rgba(11,48,61,.94) 56%,rgba(7,27,43,.98));
+  box-shadow:0 30px 90px rgba(0,0,0,.42),inset 0 0 90px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.10);
+}
+.table-felt::before { border-color:rgba(153,230,235,.18); box-shadow:inset 0 0 60px rgba(0,0,0,.16); }
+.table-watermark { color:rgba(199,246,255,.055); letter-spacing:.16em; }
+.center-ring {
+  background:radial-gradient(circle,rgba(13,29,47,.82),rgba(10,25,42,.68));
+  border:1px solid rgba(169,231,243,.22);
+  box-shadow:0 18px 45px rgba(0,0,0,.26),inset 0 1px rgba(255,255,255,.09);
+  backdrop-filter:blur(14px);
+}
+.seat-bottom,.player-controls,.role-dock,.turn-timer-box {
+  border-color:rgba(180,220,255,.16);
+}
+.player-controls {
+  background:rgba(8,19,34,.76);
+  border:1px solid rgba(174,220,248,.17);
+  border-radius:20px;
+  box-shadow:0 18px 44px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.08);
+  backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+}
+.role-dock { background:rgba(135,190,228,.08); border-radius:14px; }
+.player-hand { filter:drop-shadow(0 14px 18px rgba(0,0,0,.22)); }
+.last-log { color:#C8D9E9; text-shadow:0 2px 8px rgba(0,0,0,.45); }
+@media(max-width:760px) {
+  .table-felt { border-radius:22px; }
+  .player-controls { border-radius:16px; }
+}
