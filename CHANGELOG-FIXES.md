@@ -31,3 +31,12 @@
 - Updated lobby hero, mode cards, profile/rank panels, room creation, waiting room, chat, and modal surfaces.
 - Refined the game HUD, felt table, center discard area, and player controls while retaining existing DOM IDs and game logic.
 - Added responsive adjustments and reduced-motion support.
+
+
+## 2026-12-18 — Modal Scroll, Player Nameplates & Friend Requests
+- Fixed account/profile, in-game settings, game-over, and social/admin overlays so long content can scroll on mobile with safe-area support.
+- Moved opponent nameplates outside the oval wooden tabletop; the felt now contains the card piles and play area only.
+- Friend requests now detect existing friendships and pending requests in either direction, accept an incoming request when the other player is added back, and allow retrying a declined outgoing request.
+- Added a visible outgoing-request list and proper error handling/refresh behavior for friend actions.
+- Re-run `supabase/migration-v3-features.sql` in Supabase SQL Editor to add the safe retry policy for declined requests.
+- Validation: all JavaScript files pass `node --check`; CSS brace counts match; ZIP integrity test passes. Live Supabase/browser multiplayer testing remains required after deployment.

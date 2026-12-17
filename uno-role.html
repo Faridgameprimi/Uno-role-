@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <link rel="stylesheet" href="css/style.css?v=liquid-glass-2-20261217">
+  <link rel="stylesheet" href="css/style.css?v=scroll-friend-fix-20261218">
   <link rel="stylesheet" href="css/cards.css?v=liquid-glass-2-20261217">
-  <link rel="stylesheet" href="css/table.css?v=liquid-glass-2-20261217">
-  <link rel="stylesheet" href="css/social-admin.css?v=1">
+  <link rel="stylesheet" href="css/table.css?v=scroll-friend-fix-20261218">
+  <link rel="stylesheet" href="css/social-admin.css?v=scroll-friend-fix-20261218">
 </head>
 <body class="table-body">
   <header class="table-hud">
@@ -33,10 +33,6 @@
   <main class="arena-wrap">
     <div class="table-felt" id="table-felt">
       <div class="table-watermark">UNO ROLE</div>
-
-      <div class="seat-top" id="seat-top"></div>
-      <div class="seat-left" id="seat-left"></div>
-      <div class="seat-right" id="seat-right"></div>
 
       <section class="seat-center">
         <div class="stack-banner" id="stack-banner"></div>
@@ -73,6 +69,11 @@
         </div>
         <div class="player-hand" id="player-hand"></div>
       </section>
+    </div>
+    <div class="player-seats-layer" aria-label="Posisi pemain">
+      <div class="seat-top" id="seat-top"></div>
+      <div class="seat-left" id="seat-left"></div>
+      <div class="seat-right" id="seat-right"></div>
     </div>
   </main>
 
@@ -147,7 +148,8 @@
   </div>
 
   <!-- In-game MP Chat Drawer -->
-  <div class="event-feed" id="event-feed" aria-live="polite"><strong>Aktivitas</strong><div id="event-feed-items">Menunggu aksi pemain…</div></div>\n  <div class="mp-chat-drawer" id="mp-chat-drawer">
+  <div class="event-feed" id="event-feed" aria-live="polite"><strong>Aktivitas</strong><div id="event-feed-items">Menunggu aksi pemain…</div></div>
+  <div class="mp-chat-drawer" id="mp-chat-drawer">
     <div style="display:flex;justify-content:space-between;align-items:center">
       <strong style="font-family:var(--font-display);font-size:13px">Chat Room</strong>
       <button class="btn btn-ghost btn-sm" type="button" onclick="document.getElementById('mp-chat-drawer').classList.remove('open')">Tutup</button>
