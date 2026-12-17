@@ -132,9 +132,13 @@ window.UnoAuthUI = (function () {
             </div>
           </div>
           <div id="auth-user-view" style="display:none">
+            <div class="field"><label>Email akun</label><input id="prof-email" readonly></div>
             <div class="field"><label>Nama Tampilan</label><input id="prof-name" maxlength="24"></div>
-            <div class="field"><label>Pilih Avatar</label><div class="avatar-picker" id="prof-avatar-picker"></div></div>
+            <div class="field"><label>Avatar pilihan</label><div class="avatar-picker" id="prof-avatar-picker"></div></div>
+            <div class="field"><label>Upload foto profil (PNG/JPG/WebP, maks. 3 MB)</label><input id="prof-photo" type="file" accept="image/png,image/jpeg,image/webp"></div>
+            <div class="field"><label>Password baru</label><input id="prof-password" type="password" minlength="8" placeholder="Kosongkan jika tidak ingin mengganti"></div>
             <div class="form-msg" id="prof-msg"></div>
+            <div class="field"><strong>Riwayat perlawanan terbaru</strong><div id="prof-history" class="helper-note">Memuat riwayat...</div></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button class="btn btn-brass" type="button" id="btn-save-prof" style="flex:1">Simpan Profil</button>
               <button class="btn btn-vermilion" type="button" id="btn-logout">Keluar</button>
@@ -219,6 +223,20 @@ window.UnoAuthUI = (function () {
       if (res.ok) toast('Profil diperbarui', 'success');
     };
 
+    qs('prof-photo').onchange = async e => {
+      const file = e.target.files?.[0]; if (!file) return;
+      const res = await window.UnoBackend.uploadAvatar(file);
+      qs('prof-msg').textContent = res.ok ? 'Foto profil diperbarui.' : res.msg;
+      if (res.ok) toast('Foto profil diperbarui', 'success');
+      e.target.value = '';
+    };
+    qs('prof-password').onchange = async e => {
+      const value = e.target.value; if (!value) return;
+      const res = await window.UnoBackend.updatePassword(value);
+      qs('prof-msg').textContent = res.ok ? 'Password berhasil diganti.' : res.msg;
+      if (res.ok) { e.target.value = ''; toast('Password diperbarui', 'success'); }
+    };
+
     qs('btn-logout').onclick = async () => {
       await window.UnoBackend.logout();
       qs('auth-modal').classList.remove('open');
@@ -272,8 +290,14 @@ window.UnoAuthUI = (function () {
       qs('auth-modal-title').textContent = `Profil @${st.profile.username}`;
       qs('btn-logout').style.display = '';
       qs('prof-name').value = st.profile.display_name || '';
+      qs('prof-email').value = st.user?.email || '';
+      qs('prof-password').value = '';
       qs('prof-msg').textContent = '';
       renderAvatarPicker('prof-avatar-picker', st.profile.avatar);
+      const historyBox = qs('prof-history');
+      if (historyBox) window.UnoBackend.fetchMatchHistory(8).then(rows => {
+        historyBox.innerHTML = rows.length ? rows.map(h => `<div>${window.UnoRank.escapeHtml(h.mode || 'UNO')} · ${h.won ? 'Menang' : 'Kalah'} · ${window.UnoRank.escapeHtml(h.created_at || '')}</div>`).join('') : 'Belum ada riwayat.';
+      });
     } else {
       qs('auth-guest-view').style.display = '';
       qs('auth-user-view').style.display = 'none';

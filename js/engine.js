@@ -1571,7 +1571,7 @@
         const roleHtml = state.isRoleMode && b.roleId ? `
           <div class="bot-role-row">
             <img src="${getRole(b.roleId).image}" alt="${getRole(b.roleId).name}">
-            <span>${getRole(b.roleId).name}${b.roleCooldown > 0 ? ` (${b.roleCooldown}p)` : ""}</span>
+            <span>${getRole(b.roleId).name}</span>
           </div>` : "";
 
         const tags = [];
@@ -1864,6 +1864,26 @@
       ov.classList.add('open');
     }
 
+    function forfeitMultiplayerPlayer(clientId, reason = 'Keluar dari match') {
+      if (state.multiplayerRole !== 'host' || state.gameOver) return false;
+      const idx = state.players.findIndex(p => p.clientId === clientId);
+      if (idx < 0 || idx === state.localPlayerIndex || state.players[idx].eliminated) return false;
+      const player = state.players[idx];
+      player.eliminated = true;
+      player.hand = [];
+      player.disconnected = true;
+      setLog(`${player.name} ${reason} dan dinyatakan kalah.`);
+      const alive = activePlayers();
+      if (alive.length <= 1) {
+        finishGame(alive[0] || null, `${player.name} keluar dari permainan`, false);
+      } else if (state.turnIndex === idx) {
+        advanceTurn();
+      } else {
+        renderAll();
+      }
+      return true;
+    }
+
     async function handleMultiplayerAction(payload, senderClientId) {
       if (state.multiplayerRole !== 'host' || !payload) return false;
       const idx = state.players.findIndex(p => p.clientId === senderClientId);
@@ -2040,7 +2060,7 @@
       setMultiplayerTransport(send, requestChoice, resolveChoice) {
         state.mpSend = send; state.mpRequestChoice = requestChoice; state.mpResolveChoice = resolveChoice;
       },
-      applyMultiplayerSnapshot, applyPrivateHand, handleMultiplayerAction, resolveMultiplayerChoice, acknowledgeMultiplayerAction,
+      applyMultiplayerSnapshot, applyPrivateHand, handleMultiplayerAction, forfeitMultiplayerPlayer, resolveMultiplayerChoice, acknowledgeMultiplayerAction,
       waitForMultiplayer, requestPlayCard, requestSkill, requestDraw,
       publishMultiplayerState
     };

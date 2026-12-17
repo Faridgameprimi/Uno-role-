@@ -172,6 +172,37 @@ window.UnoBackend = (function () {
     return { ok: true, profile: local };
   }
 
+  async function updatePassword(newPassword) {
+    await init();
+    if (mode !== 'supabase' || !currentUser) return { ok: false, msg: 'Login akun online diperlukan.' };
+    if (String(newPassword || '').length < 8) return { ok: false, msg: 'Password minimal 8 karakter.' };
+    const { error } = await sb.auth.updateUser({ password: String(newPassword) });
+    return error ? { ok: false, msg: error.message } : { ok: true };
+  }
+
+  async function uploadAvatar(file) {
+    await init();
+    if (mode !== 'supabase' || !currentUser) return { ok: false, msg: 'Login akun online diperlukan.' };
+    if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 3 * 1024 * 1024)
+      return { ok: false, msg: 'Pilih gambar PNG/JPG/WebP maksimal 3 MB.' };
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const path = `${currentUser.id}/avatar.${ext}`;
+    const { error: upErr } = await sb.storage.from('avatars').upload(path, file, { upsert: true, contentType: file.type });
+    if (upErr) return { ok: false, msg: upErr.message + ' (Pastikan bucket avatars dibuat di Supabase.)' };
+    const { data } = sb.storage.from('avatars').getPublicUrl(path);
+    return updateProfile({ displayName: currentProfile?.display_name, avatar: data.publicUrl + '?v=' + Date.now() });
+  }
+
+  async function fetchPlayerHistory(username, limit = 20) {
+    await init();
+    if (mode !== 'supabase' || !sb) return [];
+    const { data: profile } = await sb.from('profiles').select('id').eq('username', String(username || '').toLowerCase()).maybeSingle();
+    if (!profile) return [];
+    const { data } = await sb.from('match_history').select('*').eq('user_id', profile.id)
+      .order('created_at', { ascending: false }).limit(limit);
+    return data || [];
+  }
+
   /* ---------------- MATCH RESULT, HISTORY & LEADERBOARD ---------------- */
   async function recordMatchResult(opts) {
     await init();
@@ -280,10 +311,17 @@ window.UnoBackend = (function () {
     const me = myPlayerPayload(roleId, true, 0);
 
     if (mode === 'supabase' && sb) {
+      if (user?.id) {
+        const { data: occupied } = await sb.from('room_players').select('room_code').eq('user_id', user.id).limit(1).maybeSingle();
+        if (occupied) return { ok: false, msg: 'Akun ini masih terdaftar di room lain. Keluar dari room tersebut terlebih dahulu.' };
+      }
       const { error: rErr } = await sb.from('rooms').insert(roomObj);
       if (rErr) return { ok: false, msg: rErr.message };
       const { error: pErr } = await sb.from('room_players').insert(Object.assign({ room_code: code }, me));
-      if (pErr) return { ok: false, msg: pErr.message };
+      if (pErr) {
+        await sb.from('rooms').delete().eq('code', code);
+        return { ok: false, msg: pErr.message };
+      }
       return { ok: true, room: roomObj, players: [me], transport: 'supabase' };
     }
 
@@ -332,6 +370,9 @@ window.UnoBackend = (function () {
       return { ok: false, msg: 'Room ini Ranked PvP — silakan login terlebih dahulu.' };
     }
     const cid = window.UnoStorage.getClientId();
+    const myUserId = currentUser?.id || null;
+    if (myUserId && snap.players.some(p => p.user_id === myUserId && p.client_id !== cid))
+      return { ok: false, msg: 'Akun ini sudah berada di room lain pada perangkat/sesi lain.' };
     const exists = snap.players.find(p => p.client_id === cid);
     if (!exists && snap.players.length >= snap.room.max_players) {
       return { ok: false, msg: 'Room sudah penuh.' };
@@ -398,6 +439,11 @@ window.UnoBackend = (function () {
     const cleanCode = String(code || '').trim().toUpperCase();
     const cid = window.UnoStorage.getClientId();
     if (mode === 'supabase' && sb) {
+      const before = await getRoomSnapshot(cleanCode);
+      if (before?.room?.host_client_id === cid) {
+        await sb.from('rooms').delete().eq('code', cleanCode);
+        return;
+      }
       await sb.from('room_players').delete().eq('room_code', cleanCode).eq('client_id', cid);
       const snap = await getRoomSnapshot(cleanCode);
       if (snap && snap.players.length === 0) {
@@ -413,6 +459,7 @@ window.UnoBackend = (function () {
     const entry = all[cleanCode];
     if (!entry) return;
     const wasHost = entry.room.host_client_id === cid;
+    if (wasHost) { delete all[cleanCode]; writeLocalRooms(all); return; }
     entry.players = entry.players.filter(x => x.client_id !== cid);
     entry.room.player_count = entry.players.length;
     entry.room.updated_at = new Date().toISOString();
@@ -485,7 +532,7 @@ window.UnoBackend = (function () {
 
   return {
     init, reinit, getState, onAuthChange, refreshProfile,
-    register, login, logout, updateProfile,
+    register, login, logout, updateProfile, updatePassword, uploadAvatar, fetchPlayerHistory,
     recordMatchResult, fetchMatchHistory, fetchLeaderboard,
     createRoom, listPublicRooms, getRoomSnapshot, joinRoom,
     updateRoomPlayer, updateRoomStatus, leaveRoom, openRoomChannel, getSharedRoomChannel, onRoomEvent

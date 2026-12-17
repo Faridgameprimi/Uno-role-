@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let activeRoom = null;
   let activePlayers = [];
   let channel = null;
+  let lastChatAt = 0;
 
   // Each player chooses a role before the host starts the match.
   const roleSel = qs('mp-role-select');
@@ -265,6 +266,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     const inp = qs('mp-chat-input');
     const txt = inp.value.trim();
     if (!txt || !activeRoom) return;
+    const now = Date.now();
+    if (now - lastChatAt < 2500) {
+      window.UnoAuthUI.toast('Tunggu sebentar sebelum mengirim chat lagi.', 'warning');
+      return;
+    }
+    lastChatAt = now;
     const me = window.UnoBackend.getState().profile.display_name || 'Pemain';
     appendChat(me, txt);
     if (channel) channel.send({ type: 'chat', sender: me, text: txt });

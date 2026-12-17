@@ -3,13 +3,14 @@
  * ===================================================================== */
 window.UnoRank = (function () {
   const TIERS = [
-    { min: 2000, name: 'Legend',   short: 'LGD', color: '#F2CA78' },
-    { min: 1750, name: 'Master',   short: 'MST', color: '#EE6C6C' },
-    { min: 1500, name: 'Diamond',  short: 'DMD', color: '#78B9FF' },
-    { min: 1300, name: 'Platinum', short: 'PLT', color: '#58D6B5' },
-    { min: 1120, name: 'Gold',     short: 'GLD', color: '#DFA84B' },
-    { min: 960,  name: 'Silver',   short: 'SLV', color: '#C2C9D2' },
-    { min: 0,    name: 'Bronze',   short: 'BRZ', color: '#C48A5A' }
+    { min: 3500, name: 'Grandmaster', short: 'GM', color: '#F5C96A' },
+    { min: 3000, name: 'Master', short: 'MST', color: '#D98BFF' },
+    { min: 2600, name: 'Diamond', short: 'DMD', color: '#78C9FF' },
+    { min: 2200, name: 'Platinum', short: 'PLT', color: '#62D9C0' },
+    { min: 1800, name: 'Gold', short: 'GLD', color: '#E4B65D' },
+    { min: 1400, name: 'Silver', short: 'SLV', color: '#C6D0DC' },
+    { min: 1000, name: 'Bronze', short: 'BRZ', color: '#C48A5A' },
+    { min: 100, name: 'Rookie', short: 'RK', color: '#9BA6B5' }
   ];
 
   const AVATAR_CHOICES = [
@@ -21,7 +22,7 @@ window.UnoRank = (function () {
   ];
 
   function getTier(elo) {
-    const val = Number(elo || 1000);
+    const val = Math.max(100, Math.min(4000, Number(elo || 1000)));
     return TIERS.find(t => val >= t.min) || TIERS[TIERS.length - 1];
   }
 
@@ -98,8 +99,10 @@ window.UnoRank = (function () {
   }
 
   function renderAvatarInner(avatar, name) {
-    const src = avatarSrc(avatar);
+    const raw = String(avatar || '');
+    const src = avatarSrc(raw);
     if (src) return `<img src="${src}" alt="${escapeHtml(name || 'Avatar')}" onerror="this.remove()">`;
+    if (/^https:\/\/[^\s"'<>]+$/i.test(raw)) return `<img src="${escapeHtml(raw)}" alt="${escapeHtml(name || 'Avatar')}" referrerpolicy="no-referrer" onerror="this.remove()">`;
     const a = String(avatar || '').trim();
     if (a && a.length <= 2 && !a.startsWith('role:')) return escapeHtml(a);
     return escapeHtml((name || 'P').trim().charAt(0).toUpperCase() || 'P');

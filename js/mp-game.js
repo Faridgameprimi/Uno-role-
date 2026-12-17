@@ -22,9 +22,25 @@ window.UnoMultiplayerGame = (function () {
     let clientPromptTimer = null;
     let clientPromptInterval = null;
     let hostStarted = false;
+    const lastSeen = new Map();
+    let heartbeatTimer = null;
+    let disconnectSweep = null;
 
     const channel = window.UnoBackend.openRoomChannel(roomCode, {
       onReady() {
+        lastSeen.set(clientId, Date.now());
+        heartbeatTimer = setInterval(() => send({ type: 'mp_heartbeat' }), 5000);
+        if (isHost) disconnectSweep = setInterval(() => {
+          const now = Date.now();
+          handoff.players?.forEach(player => {
+            if (!player?.client_id || player.client_id === clientId) return;
+            const seen = lastSeen.get(player.client_id) || 0;
+            if (seen && now - seen > 18000) {
+              lastSeen.delete(player.client_id);
+              game.forfeitMultiplayerPlayer(player.client_id, 'terputus dari server');
+            }
+          });
+        }, 5000);
         const pill = document.getElementById('hud-room-pill');
         if (pill) { pill.style.display = ''; pill.textContent = `ROOM ${roomCode} · ${isHost ? 'HOST' : 'PLAYER'}`; }
         if (isHost) {
@@ -41,6 +57,12 @@ window.UnoMultiplayerGame = (function () {
       },
       async onEvent(ev) {
         if (!ev || typeof ev !== 'object') return;
+        if (ev.fromClientId) lastSeen.set(ev.fromClientId, Date.now());
+        if (ev.type === 'mp_heartbeat') return;
+        if (ev.type === 'mp_disconnect' && isHost) {
+          game.forfeitMultiplayerPlayer(ev.fromClientId, 'keluar dari match');
+          return;
+        }
         if (ev.type === 'mp_sync_req' && isHost) {
           game.publishMultiplayerState();
           return;
@@ -174,7 +196,20 @@ window.UnoMultiplayerGame = (function () {
     game.setMultiplayerTransport(send, requestChoice, resolveChoice);
     if (!isHost) game.waitForMultiplayer();
 
-    return { channel, isHost, roomCode, close() { channel.close(); } };
+    let closing = false;
+    function announceLeave() {
+      if (closing || isHost) return;
+      closing = true;
+      try { send({ type: 'mp_disconnect' }); } catch (_) {}
+    }
+    window.addEventListener('pagehide', announceLeave);
+    window.addEventListener('beforeunload', announceLeave);
+    return { channel, isHost, roomCode, close() {
+      clearInterval(heartbeatTimer); clearInterval(disconnectSweep);
+      window.removeEventListener('pagehide', announceLeave);
+      window.removeEventListener('beforeunload', announceLeave);
+      announceLeave(); channel.close();
+    } };
   }
 
   return { attach };
