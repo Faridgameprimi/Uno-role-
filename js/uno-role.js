@@ -21,6 +21,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     UnoAudio.unlock();
     UnoAudio.toggleBgm();
     syncAudioButtons();
+  };
 
   // Compact in-game audio/settings sheet.
   const settingsModal = document.getElementById('game-settings-modal');
@@ -56,7 +57,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     observer.observe(originalLog, { childList: true, subtree: true, characterData: true });
   }
 
-  };
   syncAudioButtons();
 
   // In-game Role Switcher
@@ -79,6 +79,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <p>${r.short}</p>
         `;
         if (!locked) d.onclick = () => {
+          UnoAudio.sfx('skill');
           UnoStorage.saveSettings({ selectedRole: r.id });
           switchModal.classList.remove('open');
           game.startNewGame(r.id);

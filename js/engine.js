@@ -1653,8 +1653,9 @@
       const handEl = el("player-hand");
       if (handEl) {
         const n = me.hand.length;
-        const overlap = n <= 7 ? -16 : n <= 12 ? -30 : n <= 18 ? -42 : -52;
-        handEl.style.setProperty("--overlap", overlap + "px");
+        // Keep cards side-by-side: negative overlap caused later cards to cover
+        // earlier hitboxes on touch screens, making some cards impossible to tap.
+        handEl.style.setProperty("--hand-count", String(n));
         handEl.innerHTML = "";
         me.hand.forEach((c, i) => {
           const playable = state.turnIndex === state.localPlayerIndex && !state.busy && !state.gameOver &&
@@ -1663,7 +1664,7 @@
           const tilt = n <= 10 ? (i - (n - 1) / 2) * 2.2 : (i - (n - 1) / 2) * 0.9;
           wrap.className = "uno-card " + (state.hackerFreeTurn && state.turnIndex === state.localPlayerIndex ? "hacker-mode" : (playable ? "playable" : "dimmed"));
           wrap.style.transform = `rotate(${tilt}deg)`;
-          wrap.style.zIndex = i + 1;
+          wrap.style.zIndex = 2;
           wrap.title = cardLabel(c) + (c.origin === "gimmick" ? " (Dari gimmick musuh)" : "");
           wrap.innerHTML = `<img src="${c.img}" alt="${cardLabel(c)}">${c.origin === "gimmick" ? '<span class="origin-badge">G</span>' : ""}`;
           wrap.onclick = () => {
