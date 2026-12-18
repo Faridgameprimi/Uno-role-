@@ -11,6 +11,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   let activePlayers = [];
   let channel = null;
   let lastChatAt = 0;
+  let launchingMatch = false;
+  let leavingLobby = false;
+  let lobbyHeartbeatTimer = null;
+  let lobbySweepTimer = null;
+  const lobbyLastSeen = new Map();
 
   // Each player chooses a role before the host starts the match.
   const roleSel = qs('mp-role-select');
@@ -137,6 +142,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function launchMatch(payload) {
+    launchingMatch = true;
     const handoff = {
       roomCode: activeRoom.code,
       mode: activeRoom.mode,
@@ -160,14 +166,59 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function connectChannel(code) {
     if (channel) { channel.close(); channel = null; }
+    clearInterval(lobbyHeartbeatTimer); clearInterval(lobbySweepTimer);
+    lobbyLastSeen.clear();
     channel = window.UnoBackend.openRoomChannel(code, {
-      onReady() { window.UnoAudio.sfx('join'); },
+      onReady() {
+        window.UnoAudio.sfx('join');
+        const cid = window.UnoStorage.getClientId(); lobbyLastSeen.set(cid, Date.now());
+        activePlayers.forEach(member => { if (member?.client_id) lobbyLastSeen.set(member.client_id, Date.now()); });
+        if (activeRoom?.host_client_id && activeRoom.host_client_id !== cid) lobbyLastSeen.set(activeRoom.host_client_id, Date.now());
+        lobbyHeartbeatTimer = setInterval(async () => {
+          channel?.send({ type: 'mp_heartbeat', role: activeRoom?.host_client_id === cid ? 'host' : 'player' });
+          if (activeRoom && activeRoom.host_client_id !== cid) {
+            const seen = lobbyLastSeen.get(activeRoom.host_client_id) || 0;
+            if (seen && Date.now() - seen > 18000) {
+              const deadCode = activeRoom.code; activeRoom = null; activePlayers = [];
+              try { await window.UnoBackend.updateRoomStatus(deadCode, 'cancelled'); await window.UnoBackend.leaveRoom(deadCode); } catch (_) {}
+              window.UnoAuthUI.toast('Host terputus. Kamu telah keluar dari room.', 'warning');
+              renderWaitingRoom(); refreshPublicRooms();
+            }
+          }
+        }, 5000);
+        if (activeRoom?.host_client_id === cid) lobbySweepTimer = setInterval(async () => {
+          if (!activeRoom || activeRoom.status !== 'waiting') return;
+          const now = Date.now();
+          for (const member of [...activePlayers]) {
+            if (!member.client_id || member.client_id === cid) continue;
+            const seen = lobbyLastSeen.get(member.client_id) || 0;
+            if (seen && now - seen > 18000) {
+              lobbyLastSeen.delete(member.client_id);
+              await window.UnoBackend.removeRoomPlayer(activeRoom.code, member.client_id);
+              const fresh = await window.UnoBackend.getRoomSnapshot(activeRoom.code);
+              if (fresh) { activeRoom = fresh.room; activePlayers = fresh.players; renderWaitingRoom(); }
+            }
+          }
+        }, 5000);
+      },
       async onRoomChange() {
         const snap = await window.UnoBackend.getRoomSnapshot(code);
         if (snap) { activeRoom = snap.room; activePlayers = snap.players; renderWaitingRoom(); }
       },
       onEvent(ev) {
         if (!ev) return;
+        if (ev.fromClientId) lobbyLastSeen.set(ev.fromClientId, Date.now());
+        if (ev.type === 'mp_heartbeat') {
+          if (ev.role === 'host' && ev.fromClientId !== window.UnoStorage.getClientId()) lobbyLastSeen.set(ev.fromClientId, Date.now());
+          return;
+        }
+        if (ev.type === 'mp_host_disconnect' && activeRoom) {
+          const codeToLeave = activeRoom.code;
+          window.UnoBackend.updateRoomStatus(codeToLeave, 'cancelled').finally(() => window.UnoBackend.leaveRoom(codeToLeave));
+          activeRoom = null; activePlayers = [];
+          window.UnoAuthUI.toast('Host terputus. Room dibatalkan.', 'warning');
+          renderWaitingRoom(); refreshPublicRooms(); return;
+        }
         if (ev.type === 'chat') {
           appendChat(ev.sender, ev.text);
           window.UnoAudio.sfx('chat');
@@ -177,6 +228,18 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     });
   }
+
+
+  window.addEventListener('pagehide', () => {
+    if (!activeRoom || launchingMatch || leavingLobby) return;
+    leavingLobby = true; clearInterval(lobbyHeartbeatTimer); clearInterval(lobbySweepTimer);
+    const code = activeRoom.code;
+    try { if (channel) channel.send({ type: activeRoom.host_client_id === window.UnoStorage.getClientId() ? 'mp_host_disconnect' : 'mp_disconnect' }); } catch (_) {}
+    if (activeRoom.host_client_id === window.UnoStorage.getClientId()) {
+      window.UnoBackend.updateRoomStatus(code, 'cancelled').catch(() => {});
+    }
+    window.UnoBackend.leaveRoom(code).catch(() => {});
+  });
 
   async function doJoin(code) {
     const roleId = roleSel ? roleSel.value : 'hacker';
@@ -254,6 +317,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   qs('btn-leave-mp').onclick = async () => {
     if (!activeRoom) return;
     const code = activeRoom.code;
+    leavingLobby = true; clearInterval(lobbyHeartbeatTimer); clearInterval(lobbySweepTimer);
     if (channel && channel.notifyRoomChange) channel.notifyRoomChange();
     if (channel) { channel.close(); channel = null; }
     await window.UnoBackend.leaveRoom(code);

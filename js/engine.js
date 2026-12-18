@@ -257,6 +257,8 @@
       hackerFreeTurn: false,
       busy: false,
       gameOver: false,
+      winnerIds: [],
+      spectating: false,
       startedAt: Date.now(),
       skillsUsedByHuman: 0,
       snapshots: {},
@@ -276,14 +278,14 @@
         let idx = fromIdx;
         for (let step = 0; step < n; step++) {
           idx = (idx + dir + n) % n;
-          if (!this.players[idx].eliminated) return idx;
+          if (!this.players[idx].eliminated && !this.players[idx].finished) return idx;
         }
         return fromIdx;
       }
     };
 
     function activePlayers() {
-      return state.players.filter(p => !p.eliminated);
+      return state.players.filter(p => !p.eliminated && !p.finished);
     }
 
     function setLog(txt) {
@@ -616,53 +618,73 @@
       });
     }
 
+    function showSpectatorMode(result = 'out') {
+      if (state.spectating) return;
+      state.spectating = true;
+      let banner = document.getElementById('uno-spectator-banner');
+      if (!banner) {
+        banner = document.createElement('div'); banner.id = 'uno-spectator-banner';
+        banner.style.cssText = 'position:fixed;z-index:9998;left:50%;bottom:18px;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));padding:12px 14px;border:1px solid rgba(80,190,220,.55);border-radius:14px;background:rgba(12,20,34,.96);box-shadow:0 8px 30px #0008;color:#fff;display:flex;gap:12px;align-items:center;justify-content:space-between;font:600 13px system-ui;';
+        document.body.appendChild(banner);
+      }
+      banner.innerHTML = `<span>${result === 'win' ? '🏆 Kamu sudah menang! Sekarang kamu boleh menonton pemain yang masih bertanding.' : '👀 Kamu sudah keluar dari permainan. Sekarang kamu boleh menonton pemain yang masih bertanding.'}</span><button type="button" style="white-space:nowrap;border:0;border-radius:9px;padding:9px 12px;background:#d8a84d;color:#171717;font-weight:800">Keluar</button>`;
+      banner.querySelector('button').onclick = async () => {
+        try { if (state.roomCode && window.UnoBackend?.leaveRoom) await window.UnoBackend.leaveRoom(state.roomCode); } catch (_) {}
+        location.href = 'index.html';
+      };
+    }
+
+    function markPlayerFinished(player, reason) {
+      if (!player || player.eliminated || player.finished) return false;
+      player.finished = true; player.eliminated = true;
+      state.winnerIds = Array.isArray(state.winnerIds) ? state.winnerIds : [];
+      if (!state.winnerIds.includes(player.id)) state.winnerIds.push(player.id);
+      player.finishPlace = state.winnerIds.length;
+      if (player.id === state.localPlayerIndex) showSpectatorMode('win');
+      setLog(`🏆 ${player.name} berhasil menang dan sekarang menjadi penonton. ${reason || ''}`);
+      return true;
+    }
+
     /* ---------------- CHECK WIN / MERCY / PHAMTOM / JOKER ---------------- */
     function checkGlobalConditions() {
       if (state.gameOver) return true;
 
-      // 1) Mercy Knockout check
+      // Knockout players become spectators; the remaining players continue.
       for (const p of state.players) {
-        if (!p.eliminated && p.hand.length >= state.mercyLimit) {
+        if (!p.eliminated && !p.finished && p.hand.length >= state.mercyLimit) {
           p.eliminated = true;
           if (state.bountyTargetId === p.id || state.bountyOwnerId === p.id) { state.bountyTargetId = null; state.bountyOwnerId = null; }
-          flashFX("flash-danger", true);
-          UnoAudio.play("gimmick");
-          // Put their cards back into draw reserve
           state.drawPile.unshift(...p.hand.map(c => ({ ...c, origin: "deck" })));
           p.hand = [];
           setLog(`💀 ${p.name} KNOCKOUT! Mencapai batas ${state.mercyLimit} kartu!`);
-          showCallout(`💀 ${p.name} GUGUR!`, `Melewati batas ${state.mercyLimit} kartu`, 1800);
-          if (p.id === state.localPlayerIndex && !state.isMultiplayer) {
-            finishGame(state.players.find(x => !x.eliminated) || null, "Mercy Rule Knockout — kartumu mencapai limit!", true);
-            return true;
-          }
+          if (p.id === state.localPlayerIndex) showSpectatorMode('out');
         }
       }
 
-      // 2) Last player standing
-      const alive = activePlayers();
-      if (alive.length === 1) {
-        finishGame(alive[0], "Semua lawan gugur oleh aturan Mercy Limit!");
+      let alive = activePlayers();
+      if (alive.length <= 1) {
+        const last = alive[0] || null;
+        const priorWinner = state.players.find(p => p.finished);
+        finishGame(priorWinner || last, alive.length ? "Pemain terakhir bertahan setelah semua pemain lain gugur." : "Semua pemain telah menyelesaikan permainan.");
         return true;
       }
 
-      // 3) Phamtom Passive: Exact 10 cards wins immediately!
+      // Passive Phamtom and empty-hand wins are recorded independently.
       if (state.isRoleMode) {
-        for (const p of alive) {
+        for (const p of [...alive]) {
           if (p.roleId === "phamtom" && p.hand.length === 10) {
             showCallout(`👻 PHAMTOM WIN!`, `${p.name} punya tepat 10 kartu!`, 2000);
-            finishGame(p, `${p.name} menang dengan Passive Phamtom (tepat 10 kartu)!`);
-            return true;
+            markPlayerFinished(p, 'Passive Phamtom.');
           }
         }
       }
-
-      // 4) Empty hand victory
-      for (const p of alive) {
-        if (p.hand.length === 0) {
-          finishGame(p, `${p.name} berhasil menghabiskan semua kartu!`);
-          return true;
-        }
+      for (const p of [...activePlayers()]) {
+        if (p.hand.length === 0) markPlayerFinished(p, 'Berhasil menghabiskan semua kartu.');
+      }
+      alive = activePlayers();
+      if (alive.length <= 1) {
+        finishGame(state.players.find(p => p.finished) || alive[0] || null, "Semua pemenang telah ditentukan.");
+        return true;
       }
 
       // 5) Joker Passive: Swap whenever another player hits EXACTLY 1 card!
@@ -716,8 +738,10 @@
       UnoAudio.setFastMode(false);
 
       const human = state.players[state.localPlayerIndex] || state.players[0];
-      const won = winner && winner.id === state.localPlayerIndex;
+      const won = (state.winnerIds || []).includes(state.localPlayerIndex) || !!(winner && winner.id === state.localPlayerIndex);
       state.winnerId = winner ? winner.id : null;
+      state.winnerIds = Array.isArray(state.winnerIds) ? state.winnerIds : [];
+      if (winner && !state.winnerIds.includes(winner.id)) state.winnerIds.push(winner.id);
       state.gameOverReason = reason;
       const durationSec = Math.max(1, Math.round((Date.now() - state.startedAt) / 1000));
 
@@ -784,15 +808,16 @@
       el("go-sub").textContent = reason + (unlockedGhoustNow ? " • Role GHOUST kini TERBUKA! 👻" : "");
 
       const rankRows = [...state.players].sort((a, b) => {
-        if (winner && a.id === winner.id) return -1;
-        if (winner && b.id === winner.id) return 1;
+        const aWon = (state.winnerIds || []).includes(a.id) || (winner && a.id === winner.id);
+        const bWon = (state.winnerIds || []).includes(b.id) || (winner && b.id === winner.id);
+        if (aWon !== bWon) return aWon ? -1 : 1;
         if (a.eliminated !== b.eliminated) return a.eliminated ? 1 : -1;
         return a.hand.length - b.hand.length;
       }).map((p, i) => `<tr>
         <td>#${i + 1}</td>
         <td>${window.UnoRank.renderAvatarInner(p.avatar, p.name)} ${window.UnoRank.escapeHtml(p.name)}</td>
         <td>${state.isRoleMode && p.roleId ? getRole(p.roleId).name : "-"}</td>
-        <td>${p.eliminated ? '<span class="badge-lose">KO</span>' : p.hand.length + ' kartu'}</td>
+        <td>${(state.winnerIds || []).includes(p.id) || (winner && p.id === winner.id) ? '<span class="badge-win">MENANG</span>' : (p.eliminated ? '<span class="badge-lose">KO</span>' : p.hand.length + ' kartu')}</td>
       </tr>`).join("");
 
       el("go-stats").innerHTML = `
@@ -1494,10 +1519,10 @@
       clearTimeout(state.botTimeout);
       if (state.gameOver) return;
       const bot = state.players[state.turnIndex];
-      if (!bot || !bot.isBot || bot.eliminated) return;
+      if (!bot || !bot.isBot || bot.eliminated || bot.finished) return;
 
       state.botTimeout = setTimeout(async () => {
-        if (state.gameOver || state.players[state.turnIndex] !== bot || bot.eliminated) return;
+        if (state.gameOver || state.players[state.turnIndex] !== bot || bot.eliminated || bot.finished) return;
 
         // Consider using role skill first
         if (state.isRoleMode && AI.shouldUseSkill(bot, state, state.difficulty)) {
@@ -1791,14 +1816,14 @@
     function makePublicSnapshot() {
       return {
         players: state.players.map(p => ({ id: p.id, name: p.name, avatar: p.avatar, isBot: !!p.isBot, clientId: p.clientId || null,
-          roleId: p.roleId, roleCooldown: p.roleCooldown, shieldActive: p.shieldActive, eliminated: p.eliminated,
+          roleId: p.roleId, roleCooldown: p.roleCooldown, shieldActive: p.shieldActive, eliminated: p.eliminated, finished: !!p.finished, finishPlace: p.finishPlace || null,
           andikoCopied: p.andikoCopied, ghoustUnlocked: p.ghoustUnlocked, handCount: p.hand.length })),
         drawCount: state.drawPile.length, discardPile: state.discardPile.map(c => ({ ...c })), topCard: state.topCard ? { ...state.topCard } : null,
         activeColor: state.activeColor, direction: state.direction, turnIndex: state.turnIndex, roundNumber: state.roundNumber,
         turnStepsInRound: state.turnStepsInRound, pendingDraw: state.pendingDraw, pendingMinValue: state.pendingMinValue,
         lastAttackerIdx: state.lastAttackerIdx, bountyTargetId: state.bountyTargetId, bountyOwnerId: state.bountyOwnerId,
         hackerFreeTurn: state.hackerFreeTurn, busy: state.busy, gameOver: state.gameOver, winnerId: state.winnerId ?? null,
-        gameOverReason: state.gameOverReason || '', turnLeft: state.turnLeft, lastLog: state.lastLog,
+        gameOverReason: state.gameOverReason || '', winnerIds: state.winnerIds || [], turnLeft: state.turnLeft, lastLog: state.lastLog,
         mercyLimit: state.mercyLimit, startCards: state.startCards, startedAt: state.startedAt, skillsUsedByHuman: state.skillsUsedByHuman
       };
     }
@@ -1827,11 +1852,13 @@
       state.discardPile = (snapshot.discardPile || []).map(c => ({ ...c }));
       state.topCard = snapshot.topCard ? { ...snapshot.topCard } : null;
       ['activeColor','direction','turnIndex','roundNumber','turnStepsInRound','pendingDraw','pendingMinValue','lastAttackerIdx',
-       'bountyTargetId','bountyOwnerId','hackerFreeTurn','busy','gameOver','winnerId','gameOverReason','turnLeft','lastLog','mercyLimit','startCards','startedAt','skillsUsedByHuman']
+       'bountyTargetId','bountyOwnerId','hackerFreeTurn','busy','gameOver','winnerId','winnerIds','gameOverReason','turnLeft','lastLog','mercyLimit','startCards','startedAt','skillsUsedByHuman']
         .forEach(k => { if (snapshot[k] !== undefined) state[k] = snapshot[k]; });
       const log = el('last-log'); if (log) log.textContent = state.lastLog || '';
       renderAll();
       updateTurnTimerUI();
+      const localState = state.players[state.localPlayerIndex];
+      if (localState && (localState.eliminated || localState.finished) && !state.gameOver) showSpectatorMode(localState.finished ? 'win' : 'out');
       if (state.gameOver) showMultiplayerGameOver();
       else {
         state.mpGameOverShown = false;
@@ -1855,20 +1882,20 @@
       state.mpGameOverShown = true;
       const winner = state.players.find(p => p.id === state.winnerId);
       const me = state.players[state.localPlayerIndex];
-      const won = !!winner && winner.id === state.localPlayerIndex;
+      const won = (state.winnerIds || []).includes(state.localPlayerIndex) || (!!winner && winner.id === state.localPlayerIndex);
       const ov = el('gameover-modal');
       if (!ov) return;
       el('go-title').textContent = won ? '🏆 KAMU MENANG!' : '🏁 MATCH SELESAI';
       el('go-title').style.color = won ? 'var(--brass-bright)' : '#ff7e88';
       el('go-sub').textContent = state.gameOverReason || 'Permainan selesai.';
-      const ranked = [...state.players].sort((a,b) => (a.id === state.winnerId ? -1 : b.id === state.winnerId ? 1 : a.eliminated !== b.eliminated ? (a.eliminated ? 1 : -1) : a.hand.length - b.hand.length));
-      el('go-ranks').innerHTML = `<table><tbody>${ranked.map((p,i)=>`<tr><td>#${i+1}</td><td>${window.UnoRank.renderAvatarInner(p.avatar,p.name)} ${window.UnoRank.escapeHtml(p.name)}</td><td>${state.isRoleMode && p.roleId ? getRole(p.roleId).name : '-'}</td><td>${p.eliminated ? '<span class="badge-lose">KO</span>' : p.hand.length+' kartu'}</td></tr>`).join('')}</tbody></table>`;
+      const ranked = [...state.players].sort((a,b) => ((state.winnerIds || [state.winnerId]).includes(a.id) ? 0 : 1) - ((state.winnerIds || [state.winnerId]).includes(b.id) ? 0 : 1) || (a.finishPlace || 99) - (b.finishPlace || 99) || (a.eliminated !== b.eliminated ? (a.eliminated ? 1 : -1) : a.hand.length - b.hand.length));
+      el('go-ranks').innerHTML = `<table><tbody>${ranked.map((p,i)=>`<tr><td>#${i+1}</td><td>${window.UnoRank.renderAvatarInner(p.avatar,p.name)} ${window.UnoRank.escapeHtml(p.name)}</td><td>${state.isRoleMode && p.roleId ? getRole(p.roleId).name : '-'}</td><td>${(state.winnerIds || []).includes(p.id) ? '<span class="badge-win">MENANG</span>' : (p.eliminated ? '<span class="badge-lose">KO</span>' : p.hand.length+' kartu')}</td></tr>`).join('')}</tbody></table>`;
       el('go-stats').innerHTML = `<div class="stat-box stat-row"><strong>${me?.hand.length || 0}</strong><span>Sisa Kartu</span></div>`;
       if (!state.mpResultRecorded && window.UnoBackend?.recordMatchResult && me) {
         state.mpResultRecorded = true;
         const handoff = state.mpHandoff || {};
         const placement = ranked.findIndex(p => p.id === state.localPlayerIndex) + 1;
-        const won = state.winnerId === state.localPlayerIndex;
+        const won = (state.winnerIds || [state.winnerId]).includes(state.localPlayerIndex);
         const durationSec = Math.max(1, Math.round((Date.now() - (state.startedAt || Date.now())) / 1000));
         const oppElos = (handoff.players || []).filter(p => p.client_id !== localClientId).map(p => p.elo || 1000);
         window.UnoBackend.recordMatchResult({
@@ -1905,7 +1932,7 @@
       setLog(`${player.name} ${reason} dan dinyatakan kalah.`);
       const alive = activePlayers();
       if (alive.length <= 1) {
-        finishGame(alive[0] || null, `${player.name} keluar dari permainan`, false);
+        finishGame(state.players.find(p => p.finished) || alive[0] || null, `${player.name} keluar dari permainan`, false);
       } else if (state.turnIndex === idx) {
         advanceTurn();
       } else {
@@ -1987,6 +2014,8 @@
       if (state.multiplayerRole === 'client') { waitForMultiplayer(); return; }
       state.busy = true;
       state.gameOver = false;
+      state.spectating = false; state.winnerIds = [];
+      document.getElementById('uno-spectator-banner')?.remove();
       state.startedAt = Date.now();
       state.roundNumber = 1;
       state.turnStepsInRound = 0;

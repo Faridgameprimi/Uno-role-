@@ -29,7 +29,17 @@ window.UnoMultiplayerGame = (function () {
     const channel = window.UnoBackend.openRoomChannel(roomCode, {
       onReady() {
         lastSeen.set(clientId, Date.now());
-        heartbeatTimer = setInterval(() => send({ type: 'mp_heartbeat' }), 5000);
+        handoff.players?.forEach(player => { if (player?.client_id) lastSeen.set(player.client_id, Date.now()); });
+        if (!isHost && hostClientId) lastSeen.set(hostClientId, Date.now());
+        heartbeatTimer = setInterval(() => send({ type: 'mp_heartbeat', role: isHost ? 'host' : 'player' }), 5000);
+        if (!isHost) disconnectSweep = setInterval(async () => {
+          const hostSeen = lastSeen.get(hostClientId) || 0;
+          if (hostSeen && Date.now() - hostSeen > 18000) {
+            clearInterval(disconnectSweep);
+            try { await window.UnoBackend.updateRoomStatus(roomCode, 'cancelled'); await window.UnoBackend.leaveRoom(roomCode); } catch (_) {}
+            location.href = 'index.html';
+          }
+        }, 5000);
         if (isHost) disconnectSweep = setInterval(() => {
           const now = Date.now();
           handoff.players?.forEach(player => {
@@ -38,6 +48,7 @@ window.UnoMultiplayerGame = (function () {
             if (seen && now - seen > 18000) {
               lastSeen.delete(player.client_id);
               game.forfeitMultiplayerPlayer(player.client_id, 'terputus dari server');
+              window.UnoBackend.removeRoomPlayer(roomCode, player.client_id).catch(() => {});
             }
           });
         }, 5000);
@@ -58,9 +69,17 @@ window.UnoMultiplayerGame = (function () {
       async onEvent(ev) {
         if (!ev || typeof ev !== 'object') return;
         if (ev.fromClientId) lastSeen.set(ev.fromClientId, Date.now());
-        if (ev.type === 'mp_heartbeat') return;
+        if (ev.type === 'mp_heartbeat') {
+          if (ev.role === 'host' && ev.fromClientId) lastSeen.set(hostClientId, Date.now());
+          return;
+        }
+        if (ev.type === 'mp_host_disconnect' && !isHost) {
+          try { await window.UnoBackend.updateRoomStatus(roomCode, 'cancelled'); await window.UnoBackend.leaveRoom(roomCode); } catch (_) {}
+          location.href = 'index.html'; return;
+        }
         if (ev.type === 'mp_disconnect' && isHost) {
           game.forfeitMultiplayerPlayer(ev.fromClientId, 'keluar dari match');
+          window.UnoBackend.removeRoomPlayer(roomCode, ev.fromClientId).catch(() => {});
           return;
         }
         if (ev.type === 'mp_sync_req' && isHost) {
@@ -198,9 +217,11 @@ window.UnoMultiplayerGame = (function () {
 
     let closing = false;
     function announceLeave() {
-      if (closing || isHost) return;
+      if (closing) return;
       closing = true;
-      try { send({ type: 'mp_disconnect' }); } catch (_) {}
+      try { send({ type: isHost ? 'mp_host_disconnect' : 'mp_disconnect' }); } catch (_) {}
+      if (isHost) window.UnoBackend.updateRoomStatus(roomCode, 'cancelled').catch(() => {});
+      window.UnoBackend.leaveRoom(roomCode).catch(() => {});
     }
     window.addEventListener('pagehide', announceLeave);
     window.addEventListener('beforeunload', announceLeave);

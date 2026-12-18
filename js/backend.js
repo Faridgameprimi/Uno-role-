@@ -468,6 +468,24 @@ window.UnoBackend = (function () {
     }
   }
 
+  async function removeRoomPlayer(code, clientId) {
+    const cleanCode = String(code || '').trim().toUpperCase();
+    const cid = String(clientId || '');
+    if (!cleanCode || !cid) return { ok: false };
+    if (mode === 'supabase' && sb) {
+      const { error } = await sb.from('room_players').delete().eq('room_code', cleanCode).eq('client_id', cid);
+      if (error) return { ok: false, msg: error.message };
+      const snap = await getRoomSnapshot(cleanCode);
+      if (snap) await sb.from('rooms').update({ player_count: snap.players.length, updated_at: new Date().toISOString() }).eq('code', cleanCode);
+      return { ok: true };
+    }
+    const all = readLocalRooms(); const entry = all[cleanCode];
+    if (!entry) return { ok: false };
+    entry.players = entry.players.filter(p => p.client_id !== cid);
+    entry.room.player_count = entry.players.length; entry.room.updated_at = new Date().toISOString();
+    writeLocalRooms(all); return { ok: true };
+  }
+
   async function leaveRoom(code) {
     const cleanCode = String(code || '').trim().toUpperCase();
     const cid = window.UnoStorage.getClientId();
@@ -667,7 +685,7 @@ window.UnoBackend = (function () {
     register, login, logout, updateProfile, updatePassword, uploadAvatar, fetchPlayerHistory,
     recordMatchResult, fetchMatchHistory, fetchLeaderboard,
     createRoom, listPublicRooms, getRoomSnapshot, joinRoom,
-    updateRoomPlayer, updateRoomStatus, leaveRoom, openRoomChannel, getSharedRoomChannel, onRoomEvent,
+    updateRoomPlayer, updateRoomStatus, removeRoomPlayer, leaveRoom, openRoomChannel, getSharedRoomChannel, onRoomEvent,
     searchPlayers, sendFriendRequest, getFriends, respondFriendRequest, updatePresence, fetchRoleElo, fetchRoleCatalog, adminRequest, fetchModeSettings
   };
 })();
