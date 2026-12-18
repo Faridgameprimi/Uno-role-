@@ -912,3 +912,13 @@ body.lobby-body::before { opacity:.018 !important; }
 .modal-backdrop.open{overflow-y:auto;overscroll-behavior:contain;align-items:flex-start;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
 .modal-backdrop.open>.modal{flex:0 0 auto;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 @media(max-width:620px){.modal-backdrop.open{justify-content:center}.modal-backdrop.open>.modal{width:100%;max-height:calc(100dvh - 24px);padding:16px}}
+
+/* Lobby: iOS-inspired liquid-glass surfaces, neutral charcoal instead of blue. */
+.lobby-body { background: radial-gradient(ellipse at 18% 8%, rgba(255,255,255,.09), transparent 38%), linear-gradient(145deg,#111214,#202124 55%,#111214) !important; }
+.lobby-body .topbar { background: rgba(24,25,27,.66) !important; border-bottom: 1px solid rgba(255,255,255,.16) !important; backdrop-filter: blur(26px) saturate(170%) !important; -webkit-backdrop-filter: blur(26px) saturate(170%) !important; }
+.lobby-body .hero, .lobby-body .career-card, .lobby-body .mode-card, .lobby-body .panel, .lobby-body .quick-join, .lobby-body .role-tile { background: linear-gradient(135deg,rgba(255,255,255,.13),rgba(255,255,255,.035)) !important; border: 1px solid rgba(255,255,255,.19) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.16),0 16px 42px rgba(0,0,0,.22) !important; backdrop-filter: blur(22px) saturate(155%) !important; -webkit-backdrop-filter: blur(22px) saturate(155%) !important; }
+.lobby-body .hero h2 em, .lobby-body .brand h1 span { color: #f3f0e9 !important; }
+.lobby-body .btn, .lobby-body .pill, .lobby-body input, .lobby-body .user-chip { background-color: rgba(255,255,255,.09) !important; border-color: rgba(255,255,255,.22) !important; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.lobby-body .btn-brass, .lobby-body .btn-emerald { background: rgba(255,255,255,.19) !important; color: #fff !important; border-color: rgba(255,255,255,.38) !important; }
+.lobby-settings-shortcut { flex: 0 0 auto; width: 38px; height: 38px; padding: 0 !important; border-radius: 50% !important; font-size: 18px !important; }
+.settings-focus { outline: 2px solid rgba(255,255,255,.6); box-shadow: 0 0 0 8px rgba(255,255,255,.08) !important; transition: box-shadow .25s ease; }

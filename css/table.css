@@ -804,3 +804,11 @@ body,body.table-body{background:radial-gradient(ellipse at 50% 0%,#57331f 0%,#17
   .arena-wrap>.seat-bottom .player-hand{min-height:clamp(72px,12vh,105px)!important;max-height:14vh!important}
   .arena-wrap>.seat-bottom .player-controls{justify-content:center!important;flex-wrap:wrap!important}
 }
+
+/* Keep the match controls reachable on compact screens. */
+.table-hud { position: relative; z-index: 120 !important; }
+.table-hud .hud-right { display: flex !important; visibility: visible !important; opacity: 1 !important; }
+#btn-open-game-settings { display: inline-flex !important; visibility: visible !important; opacity: 1 !important; position: relative; z-index: 125; }
+#turn-indicator { display: inline-flex; align-items: center; gap: 7px; }
+#turn-indicator::before { content: '➤'; display: inline-block; color: var(--brass-bright); animation: turnArrowPulse 1s ease-in-out infinite; }
+@keyframes turnArrowPulse { 0%,100% { transform: translateX(0); opacity: .65; } 50% { transform: translateX(5px); opacity: 1; } }
