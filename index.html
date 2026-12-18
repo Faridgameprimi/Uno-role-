@@ -8,11 +8,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <link rel="stylesheet" href="css/style.css?v=scroll-friend-fix-20261218">
-  <link rel="stylesheet" href="css/social-admin.css?v=scroll-friend-fix-20261218">
+  <link rel="stylesheet" href="css/style.css?v=liquid-glass-settings-20261218">
+  <link rel="stylesheet" href="css/social-admin.css?v=liquid-glass-settings-20261218">
 </head>
 <body class="lobby-body">
   <header class="topbar">
+    <button class="btn btn-glass lobby-settings-shortcut" id="btn-lobby-settings" type="button" aria-label="Pengaturan">⚙</button>
     <a class="brand" href="index.html">
       <div class="brand-mark">UNO</div>
       <div>
@@ -146,6 +147,20 @@
     <section class="panel">
       <div class="settings-grid">
         <div class="setting-group">
+          <label>Sound effect</label>
+          <div class="pill-row"><button class="pill" id="lobby-sfx-toggle" type="button">SFX On</button></div>
+        </div>
+        <div class="setting-group">
+          <label>Musik</label>
+          <div class="pill-row"><button class="pill" id="lobby-music-toggle" type="button">Musik On</button></div>
+        </div>
+        <div class="setting-group">
+          <label>Volume Musik</label><input id="lobby-music-volume" type="range" min="0" max="100" value="42">
+        </div>
+        <div class="setting-group">
+          <label>Volume Efek</label><input id="lobby-sfx-volume" type="range" min="0" max="100" value="92">
+        </div>
+        <div class="setting-group">
           <label>Tingkat Kesulitan Bot</label>
           <div class="pill-row" id="set-diff">
             <button class="pill" data-val="easy">Easy</button>
@@ -261,6 +276,40 @@
       bindPills('set-cards', 'startCards', Number);
       bindPills('set-timer', 'turnSeconds', Number);
       bindPills('set-autosort', 'autoSortEveryRound', v => v === 'true');
+
+      const lobbySettings = document.querySelector('.settings-grid')?.closest('.panel');
+      document.getElementById('btn-lobby-settings')?.addEventListener('click', () => {
+        window.UnoAudio.sfx('click');
+        lobbySettings?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        lobbySettings?.classList.add('settings-focus');
+        setTimeout(() => lobbySettings?.classList.remove('settings-focus'), 1200);
+      });
+      const aud = window.UnoStorage.getAudio();
+      const sfxToggle = document.getElementById('lobby-sfx-toggle');
+      const musicToggle = document.getElementById('lobby-music-toggle');
+      const musicVol = document.getElementById('lobby-music-volume');
+      const sfxVol = document.getElementById('lobby-sfx-volume');
+      function syncLobbyAudio() {
+        const a = window.UnoStorage.getAudio();
+        sfxToggle.textContent = (!a.muted && a.sfx) ? 'SFX On' : 'SFX Off';
+        musicToggle.textContent = (!a.muted && a.bgm) ? 'Musik On' : 'Musik Off';
+      }
+      if (musicVol) musicVol.value = Math.round((aud.bgmVolume ?? 0.65) * 100);
+      if (sfxVol) sfxVol.value = Math.round((aud.sfxVolume ?? 0.92) * 100);
+      sfxToggle?.addEventListener('click', () => {
+        const a = window.UnoStorage.getAudio(); window.UnoStorage.saveAudio({ sfx: !a.sfx, muted: false });
+        window.UnoAudio.refreshSettings(); syncLobbyAudio(); window.UnoAudio.sfx('click');
+      });
+      musicToggle?.addEventListener('click', () => {
+        window.UnoAudio.unlock(); window.UnoAudio.toggleBgm(); syncLobbyAudio();
+      });
+      musicVol?.addEventListener('input', () => {
+        window.UnoStorage.saveAudio({ bgmVolume: Number(musicVol.value) / 100 }); window.UnoAudio.refreshSettings();
+      });
+      sfxVol?.addEventListener('input', () => {
+        window.UnoStorage.saveAudio({ sfxVolume: Number(sfxVol.value) / 100 }); window.UnoAudio.refreshSettings();
+      });
+      syncLobbyAudio();
 
       function renderRoles() {
         const grid = document.getElementById('role-codex-grid');

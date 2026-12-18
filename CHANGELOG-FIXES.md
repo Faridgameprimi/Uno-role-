@@ -48,3 +48,17 @@
 - Mobile portrait and desktop layouts place the hand and controls in a dedicated area below the table.
 - Reduced control-panel opacity and blur so it cannot visually obscure cards.
 - Moved opponent nameplates into a separate layer outside the table surface.
+
+
+## 2026-12-18 — Touch cards, settings & liquid glass
+
+- Removed negative card overlap in the player hand. Cards now use independent hitboxes and horizontal spacing so a neighboring card cannot cover the tap target. Applied to the shared game engine (UNO Role and No Mercy).
+- Kept the in-match settings control visible above the table and added a pulsing direction marker to the active turn indicator.
+- Fixed a misplaced closing brace in the UNO Role controller that prevented in-match settings listeners from being initialized until the music button was clicked.
+- Added a top-left lobby settings shortcut and lobby controls for SFX, music, music volume, SFX volume, and the existing bot difficulty setting.
+- Restyled the lobby with a neutral charcoal, iOS-inspired liquid-glass treatment instead of the blue-toned panels.
+- Added a role-pick sound cue.
+
+### Not included in this patch
+
+The full ranked draft flow (each player bans one role, then picks one role, reveals everyone’s picks, and only then starts the match) is not yet implemented. It needs coordinated lobby/game state changes on the multiplayer host and clients; this patch does not pretend to enable that ranked flow.
