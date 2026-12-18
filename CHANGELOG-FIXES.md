@@ -62,3 +62,9 @@
 ### Not included in this patch
 
 The full ranked draft flow (each player bans one role, then picks one role, reveals everyone’s picks, and only then starts the match) is not yet implemented. It needs coordinated lobby/game state changes on the multiplayer host and clients; this patch does not pretend to enable that ranked flow.
+
+## Mobile match HUD correction — 2026-12-18
+- Fixed the match header on narrow mobile screens so the left-side navigation/status and right-side actions can wrap without horizontal clipping.
+- Changed the in-match action area to a two-column responsive grid on screens up to 680px wide; Chat, Pengaturan, Ulang, and other available actions remain inside the viewport.
+- Kept the desktop/tablet header layout unchanged.
+- Bumped the table stylesheet cache version in UNO Role and UNO No Mercy pages.
