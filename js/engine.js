@@ -703,6 +703,13 @@
     function finishGame(winner, reason, humanKnockedOut = false) {
       if (state.gameOver) return;
       state.gameOver = true;
+      // Persist a terminal room status so stale room_players memberships can
+      // be safely released when this account creates/joins its next room.
+      if (state.multiplayerRole === 'host' && state.roomCode && window.UnoBackend?.updateRoomStatus) {
+        window.UnoBackend.updateRoomStatus(state.roomCode, 'finished').catch(err => {
+          console.warn('Gagal menandai room selesai:', err);
+        });
+      }
       stopTurnTimer();
       stopSkillTimer();
       clearTimeout(state.botTimeout);
@@ -1652,6 +1659,19 @@
       // Player Hand Fan
       const handEl = el("player-hand");
       if (handEl) {
+        // Desktop mouse wheel: translate vertical wheel movement into
+        // horizontal hand scrolling, without interfering with card clicks.
+        if (!handEl.dataset.wheelScrollBound) {
+          handEl.dataset.wheelScrollBound = "1";
+          handEl.addEventListener("wheel", (event) => {
+            const maxScroll = handEl.scrollWidth - handEl.clientWidth;
+            if (maxScroll <= 2) return;
+            const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+            if (!delta) return;
+            event.preventDefault();
+            handEl.scrollLeft += delta;
+          }, { passive: false });
+        }
         const n = me.hand.length;
         // Keep cards side-by-side: negative overlap caused later cards to cover
         // earlier hitboxes on touch screens, making some cards impossible to tap.

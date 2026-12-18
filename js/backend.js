@@ -291,6 +291,26 @@ window.UnoBackend = (function () {
     };
   }
 
+  // Release only memberships whose room has already finished or was deleted.
+  // Active waiting/playing rooms are never silently cleared.
+  async function releaseFinishedMembership(userId) {
+    if (mode !== 'supabase' || !sb || !userId) return;
+    const { data: memberships, error } = await sb.from('room_players')
+      .select('room_code').eq('user_id', userId);
+    if (error || !memberships?.length) return;
+    for (const membership of memberships) {
+      const code = String(membership.room_code || '').toUpperCase();
+      if (!code) continue;
+      const { data: room } = await sb.from('rooms').select('status').eq('code', code).maybeSingle();
+      const updatedAt = room?.updated_at ? new Date(room.updated_at).getTime() : 0;
+      const stalePlayingRoom = room?.status === 'playing' &&
+        (!Number.isFinite(updatedAt) || Date.now() - updatedAt > 3 * 60 * 60 * 1000);
+      if (!room || room.status === 'finished' || room.status === 'cancelled' || stalePlayingRoom) {
+        await sb.from('room_players').delete().eq('room_code', code).eq('user_id', userId);
+      }
+    }
+  }
+
   async function createRoom({ mode: gameMode = 'uno_role', isRanked = false, isPublic = true, maxPlayers = 4, fillBots = true, settings = {}, roleId = 'hacker' }) {
     await init();
     if (isRanked && !(mode === 'supabase' && currentUser)) {
@@ -321,8 +341,11 @@ window.UnoBackend = (function () {
 
     if (mode === 'supabase' && sb) {
       if (user?.id) {
-        const { data: occupied } = await sb.from('room_players').select('room_code').eq('user_id', user.id).limit(1).maybeSingle();
-        if (occupied) return { ok: false, msg: 'Akun ini masih terdaftar di room lain. Keluar dari room tersebut terlebih dahulu.' };
+        await releaseFinishedMembership(user.id);
+        const { data: occupied, error: occupiedErr } = await sb.from('room_players')
+          .select('room_code').eq('user_id', user.id).limit(1).maybeSingle();
+        if (occupiedErr) return { ok: false, msg: 'Gagal memeriksa keanggotaan room: ' + occupiedErr.message };
+        if (occupied) return { ok: false, msg: 'Akun ini masih terdaftar di room lain yang masih aktif. Keluar dari room tersebut terlebih dahulu.' };
       }
       const { error: rErr } = await sb.from('rooms').insert(roomObj);
       if (rErr) return { ok: false, msg: rErr.message };
@@ -392,6 +415,7 @@ window.UnoBackend = (function () {
     const me = myPlayerPayload(roleId, isHost, seat);
 
     if (mode === 'supabase' && sb) {
+      if (myUserId) await releaseFinishedMembership(myUserId);
       if (exists) {
         await sb.from('room_players').update({
           display_name: me.display_name, avatar: me.avatar, level: me.level, elo: me.elo, role_id: me.role_id
