@@ -44,3 +44,9 @@ Admin account listing shows email, username, role and account status only. Passw
 
 ## Important ranked integrity limitation
 The existing multiplayer game engine synchronizes game state from browser clients. The SQL result RPC and per-role Elo trigger update only when a `pvp_ranked` result is submitted, but a fully cheat-resistant Ranked ladder requires server-authoritative turn validation and match completion. Do not treat client-reported match outcomes as anti-cheat proof until that game-state authority is moved server-side. The migration enforces admin-only mode settings at the database boundary, but it cannot by itself make the current client-hosted game authoritative.
+
+### Disconnect & spectator update (2026-12-18)
+- Lobby and match sessions now exchange heartbeat messages; stale players are removed/forfeited and host loss cancels the room.
+- A player who is knocked out or has already won can spectate the remaining match and use the on-screen **Keluar** control to return to the lobby.
+- Multiple players can be recorded as winners in the same match; the remaining players continue until the match ends.
+- Applies to UNO Role, UNO No Mercy, bot games and multiplayer. Supabase schema remains unchanged.

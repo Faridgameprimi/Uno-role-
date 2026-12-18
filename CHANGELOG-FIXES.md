@@ -68,3 +68,12 @@ The full ranked draft flow (each player bans one role, then picks one role, reve
 - Changed the in-match action area to a two-column responsive grid on screens up to 680px wide; Chat, Pengaturan, Ulang, and other available actions remain inside the viewport.
 - Kept the desktop/tablet header layout unchanged.
 - Bumped the table stylesheet cache version in UNO Role and UNO No Mercy pages.
+
+## 2026-12-18 — Disconnect cleanup & spectator flow
+- Added lobby heartbeat monitoring: abandoned waiting-room memberships are removed by the host after a missed heartbeat window.
+- Added match heartbeat monitoring: disconnected players are forfeited by the host; a disconnected host cancels the room and connected clients return to the lobby.
+- Added best-effort room membership cleanup on `pagehide` / `beforeunload` and explicit spectator exit.
+- Added spectator state for eliminated players and players who finish their hand. They can watch the remaining players and leave to the lobby at any time.
+- Added multi-winner tracking: players who empty their hand (and the Role-mode Phamtom passive winner) are recorded as winners; the match continues for the remaining players.
+- Applied the shared engine flow to UNO Role and UNO No Mercy, including bot and multiplayer matches. No Supabase schema migration was added.
+- Validation: all JavaScript files pass `node --check`. Live multi-account Supabase/browser testing is still required.
