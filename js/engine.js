@@ -1203,35 +1203,21 @@
         return;
       }
 
-      // Normal draw (No Mercy: draw until playable, cap at 8 per click so UI stays crisp!)
+      // Universal draw rule: take exactly one card, then the turn passes.
+      // Shared by UNO Role, UNO No Mercy, solo/bot and multiplayer matches.
       const drawRect = el("draw-pile-btn")?.getBoundingClientRect();
       const seatRect = getSeatRect(p.id, state.localPlayerIndex);
-      let drawn = 0;
-      const maxPull = state.drawUntilPlayable ? 8 : 1;
-      let foundPlayable = false;
-      while (drawn < maxPull && p.hand.length < state.mercyLimit) {
+      if (p.hand.length < state.mercyLimit) {
         const c = drawFromDeck("deck");
         p.hand.push(c);
-        drawn++;
         UnoAudio.play("draw");
         flyCard(p.isBot ? "assets/cards/back.png" : c.img, drawRect, seatRect, 240);
         await sleep(75);
-        if (canPlayCard(c, state.topCard, state.activeColor, 0, 0, false)) {
-          foundPlayable = true;
-          break;
-        }
       }
-      setLog(`${p.name} mengambil ${drawn} kartu dari deck.`);
+      setLog(`${p.name} mengambil 1 kartu dari deck. Giliran diteruskan.`);
       renderAll();
       if (checkGlobalConditions()) return;
-
-      if (!p.isBot && foundPlayable) {
-        // Human gets to play the drawn card immediately!
-        showToast("Kartu cocok ditemukan! Silakan mainkan.", "info");
-        startTurnTimer();
-      } else {
-        advanceTurn(0);
-      }
+      advanceTurn(0);
     }
 
     /* ---------------- ALL 15 ROLE SKILL EXECUTION ---------------- */
@@ -1941,8 +1927,17 @@
       return true;
     }
 
+    const mpActionWindows = new Map();
     async function handleMultiplayerAction(payload, senderClientId) {
-      if (state.multiplayerRole !== 'host' || !payload) return false;
+      if (state.multiplayerRole !== 'host' || !payload || typeof payload !== 'object' ||
+          typeof senderClientId !== 'string' || senderClientId.length > 128) return false;
+      // Reject malformed or abusive action bursts before they reach game logic.
+      const now = Date.now();
+      const recent = (mpActionWindows.get(senderClientId) || []).filter(ts => now - ts < 2000);
+      if (recent.length >= 8) return false;
+      recent.push(now);
+      mpActionWindows.set(senderClientId, recent);
+      if (JSON.stringify(payload).length > 4096) return false;
       const idx = state.players.findIndex(p => p.clientId === senderClientId);
       if (idx < 0 || idx === state.localPlayerIndex) return false;
       if (payload.action === 'restart' && state.gameOver) { startNewGame(); return true; }
