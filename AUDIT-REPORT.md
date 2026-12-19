@@ -72,3 +72,17 @@ Fail asal, aset kad, aset role, avatar, audio dan `supabase/schema.sql` dikekalk
 6. Putuskan sambungan klien dan sambungkan semula; pastikan klien mendapat state terbaru selagi host kekal aktif.
 7. Tamatkan match; pastikan semua pemain mendapat ranking dan rekod match mereka sendiri. Gunakan Main Lagi untuk match seterusnya.
 8. Ulang ujian SOLO dengan bot untuk pastikan mode lama masih berfungsi.
+
+
+## Patch tambahan — draw, hardening dan anti-cheat
+
+- Aksi draw normal kini selalu mengambil tepat **1 kartu** dan terus memindahkan giliran, walaupun kartu yang diambil sebenarnya boleh dimainkan.
+- Perubahan dibuat pada `js/engine.js`, iaitu laluan draw bersama untuk UNO Role, UNO No Mercy, solo/bot dan multiplayer.
+- Host multiplayer menolak payload aksi yang malformed/terlalu besar dan mengehadkan burst aksi kepada 8 aksi bagi setiap pemain dalam tetingkap 2 saat. Pengesahan seat, giliran, status pemain, pemilikan kad, kesahan kad dan skill kekal dilakukan oleh host.
+- Header deployment ditambah dengan HSTS, COOP, CORP dan Permissions-Policy pada konfigurasi Vercel serta Netlify.
+
+### Had keselamatan penting
+
+HTML, CSS dan JavaScript yang dihantar kepada browser **tidak boleh disembunyikan sepenuhnya** daripada pengguna; mereka masih boleh melihat atau menyimpan source yang diterima browser. Minify/obfuscate hanya menyukarkan pembacaan, bukan menghalang pengambilan source. Header keselamatan mengurangkan beberapa risiko browser/deployment tetapi tidak menjadikan source rahsia.
+
+Anti-cheat multiplayer dalam patch ini ialah hardening client/host-side, bukan anti-cheat server-authoritative yang kebal manipulasi. Game state masih berjalan pada tab host seperti diterangkan di atas. Untuk perlindungan lebih kuat, pindahkan logik game dan validasi aksi ke backend/server trusted, tambah rate limit di server, dan gunakan RLS yang ketat pada Supabase. Jangan letakkan service-role key dalam frontend.
