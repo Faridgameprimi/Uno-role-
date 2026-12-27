@@ -8,9 +8,9 @@
   const AI = window.UnoBotAI;
 
   const BOT_PROFILES = [
-    { name: "Bot Kuro",  avatar: "🤖" },
-    { name: "Bot Sena",  avatar: "🦊" },
-    { name: "Bot Vex",   avatar: "🐺" }
+    { name: "Bot Kuro", avatar: "♠" },
+    { name: "Bot Sena", avatar: "♥" },
+    { name: "Bot Vex", avatar: "♦" }
   ];
 
   const DIFF_LABELS = {
@@ -306,7 +306,7 @@
           state.drawPile = shuffle(state.discardPile.map(c => ({ ...c, origin: "deck" })));
           state.discardPile = [top];
           UnoAudio.play("shuffle");
-          setLog("Deck habis! Discard pile dikocok ulang.");
+          setLog("Deck habis. Discard pile dikocok ulang.");
         }
       }
       const c = state.drawPile.pop();
@@ -350,7 +350,7 @@
         const fillBots = !!(state.mpHandoff?.fillBots ?? state.mpHandoff?.settings?.fillBots);
         while (fillBots && state.players.length < maxPlayers && state.players.length < 4) {
           const idx = state.players.length;
-          const bp = BOT_PROFILES[(idx - mpRoster.length) % BOT_PROFILES.length] || { name: `Bot ${idx}`, avatar: '🤖' };
+          const bp = BOT_PROFILES[(idx - mpRoster.length) % BOT_PROFILES.length] || { name: `Bot ${idx}`, avatar: '♣' };
           const bRole = isRoleMode ? randomRole(usedRoles).id : null;
           if (bRole) usedRoles.push(bRole);
           state.players.push({
@@ -369,7 +369,7 @@
       state.players.push({
         id: 0,
         name: user.displayName || "Kamu",
-        avatar: user.avatar || "👑",
+        avatar: user.avatar || "★",
         isBot: false,
         roleId: humanRoleId,
         roleCooldown: 0,
@@ -382,7 +382,7 @@
 
       const usedRoles = humanRoleId ? [humanRoleId] : [];
       for (let i = 0; i < state.botCount; i++) {
-        const bp = BOT_PROFILES[i] || { name: "Bot " + (i + 1), avatar: "🤖" };
+        const bp = BOT_PROFILES[i] || { name: "Bot " + (i + 1), avatar: "♣" };
         let bRole = null;
         if (isRoleMode) {
           bRole = randomRole(usedRoles).id;
@@ -421,7 +421,7 @@
         const pct = Math.max(0, state.turnLeft / state.turnTimerMax);
         fg.setAttribute("stroke-dasharray", circ.toFixed(1));
         fg.setAttribute("stroke-dashoffset", (circ * (1 - pct)).toFixed(1));
-        fg.style.stroke = state.turnLeft <= 5 ? "#ef4755" : state.turnLeft <= 10 ? "#ffb22a" : "#f6c445";
+        fg.style.stroke = state.turnLeft <= 5 ? "#f08a82" : state.turnLeft <= 10 ? "#e0ac23" : "#f2eee8";
       }
       if (box) box.classList.toggle("urgent", state.turnLeft <= 5 && state.turnLeft > 0);
     }
@@ -476,7 +476,7 @@
       const activeIndex = state.turnIndex;
       const me = state.players[activeIndex];
       if (!me || me.isBot) return;
-      showToast("Waktu habis! Aksi otomatis dijalankan.", "danger");
+      showToast("Waktu habis. Aksi otomatis dijalankan.", "danger");
       const legal = me.hand.filter(c =>
         canPlayCard(c, state.topCard, state.activeColor, state.pendingDraw, state.pendingMinValue, state.hackerFreeTurn)
       );
@@ -522,7 +522,7 @@
         cancelBtn.onclick = () => finish(null);
         onBind(bodyEl, finish);
         startSkillTimer(barEl, () => {
-          showToast("Timer skill habis!", "danger");
+          showToast("Timer skill habis", "danger");
           finish(typeof onTimeoutValue === "function" ? onTimeoutValue() : onTimeoutValue);
         });
       });
@@ -579,10 +579,10 @@
     function promptShieldReaction(attackDesc) {
       const ownerIdx = state.promptPlayerIdx ?? state.localPlayerIndex;
       if (state.multiplayerRole === 'host' && ownerIdx !== state.localPlayerIndex && state.mpRequestChoice) {
-        return state.mpRequestChoice(ownerIdx, { type: 'shield', title: '🛡️ Aktifkan Shield?', desc: `Kamu akan terkena ${attackDesc}. Pantulkan kembali ke penyerang?` });
+        return state.mpRequestChoice(ownerIdx, { type: 'shield', title: 'Aktifkan Shield?', desc: `Kamu akan terkena ${attackDesc}. Pantulkan kembali ke penyerang?` });
       }
       return openChoiceModal({
-        title: "🛡️ Aktifkan Shield?",
+        title: "Aktifkan Shield?",
         desc: `Kamu akan terkena ${attackDesc}. Pantulkan kembali ke penyerang?`,
         bodyHTML: `<div class="color-pick-grid">
           <button class="color-btn blue" data-ans="yes">Pantulkan! (CD 2)</button>
@@ -601,10 +601,10 @@
     function promptGhoustCard() {
       const ownerIdx = state.promptPlayerIdx ?? state.localPlayerIndex;
       if (state.multiplayerRole === 'host' && ownerIdx !== state.localPlayerIndex && state.mpRequestChoice) {
-        return state.mpRequestChoice(ownerIdx, { type: 'ghoust', title: '👻 Ghoust — Pilih Kartu Gimmick', options: GHOUST_OPTIONS });
+        return state.mpRequestChoice(ownerIdx, { type: 'ghoust', title: 'Ghoust — Pilih Kartu Gimmick', options: GHOUST_OPTIONS });
       }
       return openChoiceModal({
-        title: "👻 Ghoust — Kontrol Kartu Gimmick!",
+        title: "Ghoust — Kontrol Kartu Gimmick",
         desc: "Pilih kartu gimmick OP untuk menggantikan 1 kartu biasa di tanganmu:",
         bodyHTML: `<div class="ghoust-grid">${GHOUST_OPTIONS.map((o, i) =>
           `<button class="ghoust-opt" data-idx="${i}"><img src="${o.img}" alt="${o.label}"><span>${o.label}</span></button>`
@@ -625,10 +625,10 @@
       let banner = document.getElementById('uno-spectator-banner');
       if (!banner) {
         banner = document.createElement('div'); banner.id = 'uno-spectator-banner';
-        banner.style.cssText = 'position:fixed;z-index:9998;left:50%;bottom:18px;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));padding:12px 14px;border:1px solid rgba(80,190,220,.55);border-radius:14px;background:rgba(12,20,34,.96);box-shadow:0 8px 30px #0008;color:#fff;display:flex;gap:12px;align-items:center;justify-content:space-between;font:600 13px system-ui;';
+        banner.className = 'spectator-banner';
         document.body.appendChild(banner);
       }
-      banner.innerHTML = `<span>${result === 'win' ? '🏆 Kamu sudah menang! Sekarang kamu boleh menonton pemain yang masih bertanding.' : '👀 Kamu sudah keluar dari permainan. Sekarang kamu boleh menonton pemain yang masih bertanding.'}</span><button type="button" style="white-space:nowrap;border:0;border-radius:9px;padding:9px 12px;background:#d8a84d;color:#171717;font-weight:800">Keluar</button>`;
+      banner.innerHTML = `<span>${result === 'win' ? 'Kamu sudah menang. Sekarang kamu boleh menonton pemain yang masih bertanding.' : 'Kamu sudah keluar dari permainan. Sekarang kamu boleh menonton pemain yang masih bertanding.'}</span><button type="button" class="btn btn-brass btn-sm">Keluar</button>`;
       banner.querySelector('button').onclick = async () => {
         try { if (state.roomCode && window.UnoBackend?.leaveRoom) await window.UnoBackend.leaveRoom(state.roomCode); } catch (_) {}
         location.href = 'index.html';
@@ -642,7 +642,7 @@
       if (!state.winnerIds.includes(player.id)) state.winnerIds.push(player.id);
       player.finishPlace = state.winnerIds.length;
       if (player.id === state.localPlayerIndex) showSpectatorMode('win');
-      setLog(`🏆 ${player.name} berhasil menang dan sekarang menjadi penonton. ${reason || ''}`);
+      setLog(`${player.name} berhasil menang dan sekarang menjadi penonton. ${reason || ''}`);
       return true;
     }
 
@@ -657,7 +657,7 @@
           if (state.bountyTargetId === p.id || state.bountyOwnerId === p.id) { state.bountyTargetId = null; state.bountyOwnerId = null; }
           state.drawPile.unshift(...p.hand.map(c => ({ ...c, origin: "deck" })));
           p.hand = [];
-          setLog(`💀 ${p.name} KNOCKOUT! Mencapai batas ${state.mercyLimit} kartu!`);
+          setLog(`${p.name} KNOCKOUT. Mencapai batas ${state.mercyLimit} kartu`);
           if (p.id === state.localPlayerIndex) showSpectatorMode('out');
         }
       }
@@ -674,7 +674,7 @@
       if (state.isRoleMode) {
         for (const p of [...alive]) {
           if (p.roleId === "phamtom" && p.hand.length === 10) {
-            showCallout(`👻 PHAMTOM WIN!`, `${p.name} punya tepat 10 kartu!`, 2000);
+            showCallout(`PHAMTOM WIN`, `${p.name} punya tepat 10 kartu`, 2000);
             markPlayerFinished(p, 'Passive Phamtom.');
           }
         }
@@ -705,8 +705,8 @@
             flashFX("flash-rewind", true);
             flyCard("assets/cards/back.png", getSeatRect(joker.id, state.localPlayerIndex), getSeatRect(victim.id, state.localPlayerIndex), 450);
             flyCard("assets/cards/back.png", getSeatRect(victim.id, state.localPlayerIndex), getSeatRect(joker.id, state.localPlayerIndex), 450);
-            setLog(`🃏 JOKER! ${joker.name} menukar tangan dengan ${victim.name} yang sisa 1 kartu!`);
-            showCallout("🃏 JOKER SWAP!", `${joker.name} ⇄ ${victim.name}`, 1800);
+            setLog(`JOKER! ${joker.name} menukar tangan dengan ${victim.name} yang sisa 1 kartu`);
+            showCallout("JOKER SWAP", `${joker.name} ⇄ ${victim.name}`, 1800);
             break;
           }
         }
@@ -786,11 +786,10 @@
             const eloTag = matchType === "pvp_ranked" ? "PvP Elo" : (matchType === "pvp_casual" ? "Casual" : "Solo Elo");
             const dSign = (res.elo_delta || 0) >= 0 ? "+" : "";
             const tier = window.UnoRank ? window.UnoRank.getTier(eloVal) : { name: "Bronze", color: "#DFA84B" };
-            const lvBadge = res.leveled_up ? ` • NAIK LV ${res.new_level}!` : "";
+            const lvBadge = res.leveled_up ? ` • NAIK LV ${res.new_level}` : "";
             const oldBar = statsBox.parentNode.querySelector('.elo-result-bar'); if (oldBar) oldBar.remove();
             const elBar = document.createElement("div");
             elBar.className = 'elo-result-bar';
-            elBar.style.cssText = "margin-top:10px;padding:10px 12px;border-radius:9px;background:rgba(223,168,75,0.12);border:1px solid rgba(223,168,75,0.34);font-family:var(--font-mono);font-size:12px;text-align:center;";
             elBar.innerHTML = `<strong style="color:${tier.color}">${tier.name}</strong> · ${eloTag} ${eloVal} (${matchType === "pvp_casual" ? "±0" : dSign + (res.elo_delta || 0)}) · <span style="color:var(--brass-bright)">+${res.xp_gained || 0} XP</span>${lvBadge}`;
             statsBox.after(elBar);
             const winsNode = statsBox.querySelector('.stat-row:last-child strong');
@@ -804,9 +803,9 @@
 
       const ov = el("gameover-modal");
       if (!ov) return;
-      el("go-title").textContent = won ? "🏆 KAMU MENANG!" : (humanKnockedOut ? "💀 MERCY KNOCKOUT!" : (state.isMultiplayer ? "🏁 MATCH SELESAI" : "😢 KAMU KALAH"));
+      el("go-title").textContent = won ? "KAMU MENANG" : (humanKnockedOut ? "MERCY KNOCKOUT" : (state.isMultiplayer ? "MATCH SELESAI" : "KAMU KALAH"));
       el("go-title").style.color = won ? "var(--brass-bright)" : "#ff7e88";
-      el("go-sub").textContent = reason + (unlockedGhoustNow ? " • Role GHOUST kini TERBUKA! 👻" : "");
+      el("go-sub").textContent = reason + (unlockedGhoustNow ? " • Role GHOUST kini TERBUKA! " : "");
 
       const rankRows = [...state.players].sort((a, b) => {
         const aWon = (state.winnerIds || []).includes(a.id) || (winner && a.id === winner.id);
@@ -873,8 +872,8 @@
         const bp = state.players.find(p => p.id === state.bountyTargetId && !p.eliminated);
         if (bp) {
           victimIdx = bp.id;
-          setLog(`🎯 BOUNTY! Efek +${count} dialihkan ke ${bp.name}!`);
-          showCallout("🎯 BOUNTY REDIRECT!", `+${count} dialihkan ke ${bp.name}`, 1500);
+          setLog(`BOUNTY. Efek +${count} dialihkan ke ${bp.name}`);
+          showCallout("BOUNTY REDIRECT", `+${count} dialihkan ke ${bp.name}`, 1500);
           UnoAudio.play("lock");
         }
       }
@@ -887,8 +886,8 @@
         flashFX("flash-shield");
         UnoAudio.play("shield");
         const atk = state.players[attackerIdx];
-        setLog(`🛡️ SHIELD! ${victim.name} memantulkan +${count} kembali ke ${atk.name}!`);
-        showCallout("🛡️ SHIELD REFLECT!", `+${count} memantul ke ${atk.name}!`, 1700);
+        setLog(`SHIELD! ${victim.name} memantulkan +${count} kembali ke ${atk.name}`);
+        showCallout("SHIELD REFLECT", `+${count} memantul ke ${atk.name}`, 1700);
         victimIdx = attackerIdx;
         victim = atk;
       }
@@ -907,7 +906,7 @@
         }
       }
       flashFX("flash-danger", count >= 6);
-      setLog(`${victim.name} mengambil +${count} kartu dari ${label}!`);
+      setLog(`${victim.name} mengambil +${count} kartu dari ${label}`);
       renderAll();
     }
 
@@ -918,8 +917,8 @@
         const bp = state.players.find(p => p.id === state.bountyTargetId && !p.eliminated);
         if (bp) {
           idx = bp.id;
-          setLog(`🎯 BOUNTY! Color Roulette dialihkan ke ${bp.name}!`);
-          showCallout("🎯 BOUNTY REDIRECT!", `Color Roulette dialihkan ke ${bp.name}`, 1500);
+          setLog(`BOUNTY. Color Roulette dialihkan ke ${bp.name}`);
+          showCallout("BOUNTY REDIRECT", `Color Roulette dialihkan ke ${bp.name}`, 1500);
           UnoAudio.play("lock");
         }
       }
@@ -931,8 +930,8 @@
         const atk = state.players[attackerIdx];
         flashFX("flash-shield");
         UnoAudio.play("shield");
-        setLog(`🛡️ SHIELD! ${prevVictim.name} memantulkan Color Roulette kembali ke ${atk.name}!`);
-        showCallout("🛡️ SHIELD REFLECT!", `Color Roulette memantul ke ${atk.name}!`, 1700);
+        setLog(`SHIELD! ${prevVictim.name} memantulkan Color Roulette kembali ke ${atk.name}`);
+        showCallout("SHIELD REFLECT", `Color Roulette memantul ke ${atk.name}`, 1700);
         idx = attackerIdx;
         victim = atk;
       }
@@ -951,8 +950,8 @@
         }
         if (c.color === targetColor) break;
       }
-      setLog(`🎡 Color Roulette (${COLOR_LABELS[targetColor]}): ${victim.name} tarik ${pulled} kartu!`);
-      showCallout(`🎡 ROULETTE: ${COLOR_LABELS[targetColor].toUpperCase()}`, `${victim.name} tarik ${pulled} kartu`, 1700);
+      setLog(`Color Roulette (${COLOR_LABELS[targetColor]}): ${victim.name} tarik ${pulled} kartu`);
+      showCallout(`ROULETTE: ${COLOR_LABELS[targetColor].toUpperCase()}`, `${victim.name} tarik ${pulled} kartu`, 1700);
       renderAll();
       return reflected;
     }
@@ -1043,7 +1042,7 @@
           stopTurnTimer();
           const prevPromptOwner = state.promptPlayerIdx;
           state.promptPlayerIdx = playerIdx;
-          const col = await promptColor(card.value === "wild_roulette" ? "🎡 Roulette — Pilih Warna" : "Pilih Warna Wild", false, false);
+          const col = await promptColor(card.value === "wild_roulette" ? "Roulette — Pilih Warna" : "Pilih Warna Wild", false, false);
           state.promptPlayerIdx = prevPromptOwner;
           chosenColor = col || "red";
         } else {
@@ -1066,7 +1065,7 @@
 
       if (p.hand.length === 1) {
         UnoAudio.play("uno");
-        showCallout("🔥 UNO!", `${p.name} tersisa 1 kartu!`, 1300);
+        showCallout("UNO", `${p.name} tersisa 1 kartu`, 1300);
       }
 
       let extraSkips = 0;
@@ -1077,7 +1076,7 @@
         state.pendingDraw = 0;
         state.pendingMinValue = 0;
         state.lastAttackerIdx = null;
-        setLog(`💻 HACKER! ${p.name} letak ${cardLabel(card)} (gimmick nonaktif).`);
+        setLog(`HACKER! ${p.name} letak ${cardLabel(card)} (gimmick nonaktif).`);
       } else {
         const dv = drawValueOf(card);
         if (dv > 0) {
@@ -1089,24 +1088,24 @@
             if (activePlayers().length === 2) extraSkips = 0;
             showCallout("⇄ REVERSE +4!", `Stack sekarang +${state.pendingDraw}`, 1400);
           } else {
-            showCallout(`+${dv}!`, `Stack total: +${state.pendingDraw}`, 1200);
+            showCallout(`+${dv}`, `Stack total: +${state.pendingDraw}`, 1200);
           }
           flashFX("flash-danger", dv >= 6);
           setLog(`${p.name} mainkan ${cardLabel(card)} (Stack: +${state.pendingDraw})`);
         } else if (card.value === "skip") {
           extraSkips = 1;
-          setLog(`⛔ ${p.name} mainkan ${cardLabel(card)} — giliran berikutnya dilewati!`);
+          setLog(`${p.name} mainkan ${cardLabel(card)} — giliran berikutnya dilewati`);
         } else if (card.value === "skip_all") {
           keepTurn = true;
-          setLog(`🔁 ${p.name} mainkan SKIP EVERYONE — main lagi!`);
-          showCallout("SKIP EVERYONE!", `${p.name} dapat giliran lagi!`, 1350);
+          setLog(`${p.name} mainkan SKIP EVERYONE — main lagi`);
+          showCallout("SKIP EVERYONE", `${p.name} dapat giliran lagi`, 1350);
         } else if (card.value === "reverse") {
           if (activePlayers().length === 2) {
             keepTurn = true;
             setLog(`⇄ ${p.name} Reverse (2 pemain = main lagi!)`);
           } else {
             state.direction *= -1;
-            setLog(`⇄ ${p.name} membalik arah permainan!`);
+            setLog(`⇄ ${p.name} membalik arah permainan`);
           }
         } else if (card.value === "discard_all") {
           const same = p.hand.filter(c => c.color === card.color);
@@ -1114,8 +1113,8 @@
           state.discardPile.push(...same);
           if (same.length > 0) flashFX("flash-fire");
           UnoAudio.play("burn");
-          setLog(`🗑️ ${p.name} Discard All ${COLOR_LABELS[card.color]} (+${same.length} kartu dibuang)!`);
-          showCallout("DISCARD ALL!", `${same.length + 1} kartu ${COLOR_LABELS[card.color]} dibuang!`, 1450);
+          setLog(`${p.name} Discard All ${COLOR_LABELS[card.color]} (+${same.length} kartu dibuang)`);
+          showCallout("DISCARD ALL", `${same.length + 1} kartu ${COLOR_LABELS[card.color]} dibuang`, 1450);
         } else if (card.value === "0") {
           // Pass ALL hands in direction of play!
           const alive = activePlayers();
@@ -1131,8 +1130,8 @@
             alive.forEach((x, i) => { x.hand = ordered[i]; });
             flashFX("flash-rewind");
             UnoAudio.play("skill");
-            setLog(`🔄 0 PASS ALL! Semua tangan berpindah searah permainan!`);
-            showCallout("0 • PASS ALL!", "Semua kartu berpindah ke pemain sebelah!", 1600);
+            setLog(`0 PASS ALL. Semua tangan berpindah searah permainan`);
+            showCallout("0 • PASS ALL", "Semua kartu berpindah ke pemain sebelah", 1600);
           }
         } else if (card.value === "7") {
           // Swap hands with chosen player
@@ -1156,8 +1155,8 @@
               flyCard("assets/cards/back.png", getSeatRect(p.id, state.localPlayerIndex), getSeatRect(tp.id, state.localPlayerIndex), 380);
               flyCard("assets/cards/back.png", getSeatRect(tp.id, state.localPlayerIndex), getSeatRect(p.id, state.localPlayerIndex), 380);
               UnoAudio.play("skill");
-              setLog(`🔃 7 SWAP! ${p.name} bertukar tangan dengan ${tp.name}!`);
-              showCallout("7 • SWAP HANDS!", `${p.name} ⇄ ${tp.name}`, 1550);
+              setLog(`7 SWAP! ${p.name} bertukar tangan dengan ${tp.name}`);
+              showCallout("7 • SWAP HANDS", `${p.name} ⇄ ${tp.name}`, 1550);
             }
           }
         } else if (card.value === "wild_roulette") {
@@ -1231,7 +1230,7 @@
       const role = getRole(p.roleId);
 
       if (role.type === "passive") {
-        if (!p.isBot) showToast(`${role.name} adalah skill Passive (aktif otomatis)!`, "info");
+        if (!p.isBot) showToast(`${role.name} adalah skill Passive (aktif otomatis)`, "info");
         return;
       }
       if (p.roleCooldown > 0) {
@@ -1239,7 +1238,7 @@
         return;
       }
       if (role.id === "ghoust" && !p.ghoustUnlocked) {
-        if (!p.isBot) showToast("🔒 Menang minimal 1 match dulu untuk membuka skill Ghoust!", "danger");
+        if (!p.isBot) showToast("Menang minimal 1 match dulu untuk membuka skill Ghoust", "danger");
         return;
       }
 
@@ -1254,10 +1253,10 @@
 
       if (role.isCustom) {
         switch (role.customEffect) {
-          case 'draw_one': p.hand.push(drawFromDeck('deck')); showCallout('✨ ROLE KUSTOM', `${p.name} mengambil 1 kartu.`, 1400); setLog(`${p.name} menggunakan ${role.name}: +1 kartu.`); consumed = true; break;
-          case 'skip_next': showCallout('✨ ROLE KUSTOM', 'Giliran lawan berikutnya dilewati.', 1400); setLog(`${p.name} menggunakan ${role.name}: skip lawan berikutnya.`); consumed = true; endTurnNow = true; skipNextTurn = true; break;
-          case 'reverse': state.direction *= -1; showCallout('✨ ROLE KUSTOM', 'Arah permainan dibalik.', 1400); setLog(`${p.name} menggunakan ${role.name}: reverse.`); consumed = true; break;
-          case 'shield_once': p.shieldActive = true; showCallout('✨ ROLE KUSTOM', 'Shield aktif untuk serangan berikutnya.', 1400); setLog(`${p.name} menggunakan ${role.name}: shield.`); consumed = true; break;
+          case 'draw_one': p.hand.push(drawFromDeck('deck')); showCallout('ROLE KUSTOM', `${p.name} mengambil 1 kartu.`, 1400); setLog(`${p.name} menggunakan ${role.name}: +1 kartu.`); consumed = true; break;
+          case 'skip_next': showCallout('ROLE KUSTOM', 'Giliran lawan berikutnya dilewati.', 1400); setLog(`${p.name} menggunakan ${role.name}: skip lawan berikutnya.`); consumed = true; endTurnNow = true; skipNextTurn = true; break;
+          case 'reverse': state.direction *= -1; showCallout('ROLE KUSTOM', 'Arah permainan dibalik.', 1400); setLog(`${p.name} menggunakan ${role.name}: reverse.`); consumed = true; break;
+          case 'shield_once': p.shieldActive = true; showCallout('ROLE KUSTOM', 'Shield aktif untuk serangan berikutnya.', 1400); setLog(`${p.name} menggunakan ${role.name}: shield.`); consumed = true; break;
           default: if (isHuman) showToast('Role ini hanya deskriptif dan belum memiliki efek aktif.', 'info'); break;
         }
       } else switch (role.id) {
@@ -1265,8 +1264,8 @@
           state.hackerFreeTurn = true;
           UnoAudio.play("hack");
           flashFX("flash-hack");
-          showCallout("💻 HACKER AKTIF!", "Bebas letak kartu apa saja! (Gimmick nonaktif)", 1600);
-          setLog(`💻 ${p.name} mengaktifkan HACKER bypass!`);
+          showCallout("HACKER AKTIF", "Bebas letak kartu apa saja! (Gimmick nonaktif)", 1600);
+          setLog(`${p.name} mengaktifkan HACKER bypass`);
           consumed = true;
           break;
         }
@@ -1274,40 +1273,40 @@
           p.shieldActive = true;
           UnoAudio.play("shield");
           flashFX("flash-shield");
-          showCallout("🛡️ SHIELD AKTIF!", "Serangan gimmick berikutnya akan dipantulkan!", 1600);
-          setLog(`🛡️ ${p.name} memasang perisai SHIELD!`);
+          showCallout("SHIELD AKTIF", "Serangan gimmick berikutnya akan dipantulkan", 1600);
+          setLog(`${p.name} memasang perisai SHIELD`);
           consumed = true;
           break;
         }
         case "nezam": {
-          let col = autoParams?.color || (isHuman ? await promptColor("🔥 Nezam — Bakar 1 Warna", false, true) : AI.pickMostFrequentColor(p.hand));
+          let col = autoParams?.color || (isHuman ? await promptColor("Nezam — Bakar 1 Warna", false, true) : AI.pickMostFrequentColor(p.hand));
           if (!col) break;
           const burned = p.hand.filter(c => c.color === col);
           if (!burned.length) {
-            if (isHuman) showToast(`Tidak ada kartu warna ${COLOR_LABELS[col]} di tangan!`, "danger");
+            if (isHuman) showToast(`Tidak ada kartu warna ${COLOR_LABELS[col]} di tangan`, "danger");
             break;
           }
           p.hand = p.hand.filter(c => c.color !== col);
           state.discardPile.push(...burned);
           flashFX("flash-fire", true);
           UnoAudio.play("burn");
-          showCallout("🔥 NEZAM INFERNO!", `${burned.length} kartu ${COLOR_LABELS[col]} dibakar!`, 1700);
-          setLog(`🔥 ${p.name} membakar ${burned.length} kartu ${COLOR_LABELS[col]}!`);
+          showCallout("NEZAM INFERNO", `${burned.length} kartu ${COLOR_LABELS[col]} dibakar`, 1700);
+          setLog(`${p.name} membakar ${burned.length} kartu ${COLOR_LABELS[col]}`);
           consumed = true;
           break;
         }
         case "mayor": {
           const gm = p.hand.filter(c => c.origin === "gimmick");
           if (!gm.length) {
-            if (isHuman) showToast("Belum ada kartu berasal dari gimmick musuh ('G')!", "danger");
+            if (isHuman) showToast("Belum ada kartu berasal dari gimmick musuh ('G')", "danger");
             break;
           }
           p.hand = p.hand.filter(c => c.origin !== "gimmick");
           state.discardPile.push(...gm);
           flashFX("flash-shield");
           UnoAudio.play("burn");
-          showCallout("👑 MAYOR VAULT!", `${gm.length} kartu gimmick musuh dibuang!`, 1700);
-          setLog(`👑 ${p.name} membuang ${gm.length} kartu akibat gimmick musuh!`);
+          showCallout("MAYOR VAULT", `${gm.length} kartu gimmick musuh dibuang`, 1700);
+          setLog(`${p.name} membuang ${gm.length} kartu akibat gimmick musuh`);
           consumed = true;
           break;
         }
@@ -1322,10 +1321,10 @@
           else p.hand.push(forged);
           flashFX("flash-rewind", true);
           UnoAudio.play("hack");
-          showCallout("👻 GHOUST TROLL!", `${p.name} mencetak ${choice.label}!`, 1750);
+          showCallout("GHOUST TROLL", `${p.name} mencetak ${choice.label}`, 1750);
           setLog(replacedLabel
-            ? `👻 ${p.name} menggunakan GHOUST: ${replacedLabel} → ${choice.label}!`
-            : `👻 ${p.name} menggunakan GHOUST untuk mencetak ${choice.label}!`);
+            ? `${p.name} menggunakan GHOUST: ${replacedLabel} → ${choice.label}`
+            : `${p.name} menggunakan GHOUST untuk mencetak ${choice.label}`);
           consumed = true;
           break;
         }
@@ -1337,7 +1336,7 @@
           if (!targetColor) break;
           const pack = p.hand.filter(c => c.color === targetColor);
           if (!pack.length) {
-            if (isHuman) showToast(`Tidak ada kartu ${COLOR_LABELS[targetColor]} untuk di-spam!`, "danger");
+            if (isHuman) showToast(`Tidak ada kartu ${COLOR_LABELS[targetColor]} untuk di-spam`, "danger");
             break;
           }
           p.hand = p.hand.filter(c => c.color !== targetColor);
@@ -1349,8 +1348,8 @@
           state.pendingMinValue = 0;
           flashFX("flash-fire", true);
           UnoAudio.play("gimmick");
-          showCallout("⚡ SPAMMER BLITZ!", `${pack.length} kartu ${COLOR_LABELS[targetColor]} dilempar sekaligus!`, 1700);
-          setLog(`⚡ ${p.name} spam ${pack.length} kartu ${COLOR_LABELS[targetColor]} (gimmick nonaktif)!`);
+          showCallout("SPAMMER BLITZ", `${pack.length} kartu ${COLOR_LABELS[targetColor]} dilempar sekaligus`, 1700);
+          setLog(`${p.name} spam ${pack.length} kartu ${COLOR_LABELS[targetColor]} (gimmick nonaktif)`);
           consumed = true;
           endTurnNow = true;
           break;
@@ -1358,7 +1357,7 @@
         case "rewind": {
           const snap = state.snapshots[p.id];
           if (!snap) {
-            if (isHuman) showToast("Belum ada snapshot pusingan sebelumnya!", "danger");
+            if (isHuman) showToast("Belum ada snapshot pusingan sebelumnya", "danger");
             break;
           }
           snap.players.forEach(sp => {
@@ -1385,13 +1384,13 @@
           if (snap.jokerCooldownMap) state.jokerCooldownMap = { ...snap.jokerCooldownMap };
           flashFX("flash-rewind", true);
           UnoAudio.play("rewind");
-          showCallout("⏪ REWIND!", "Waktu diputar kembali ke pusingan sebelumnya!", 1800);
-          setLog(`⏪ ${p.name} memutar balik waktu meja!`);
+          showCallout("REWIND", "Waktu diputar kembali ke pusingan sebelumnya", 1800);
+          setLog(`${p.name} memutar balik waktu meja`);
           consumed = true;
           break;
         }
         case "andiko": {
-          const targetId = autoParams?.targetId ?? (isHuman ? await promptTarget("🪞 Andiko — Copy Role", "Pilih pemain yang ingin disalin role-nya:") : AI.pickTarget(p, state, state.difficulty, false)?.id);
+          const targetId = autoParams?.targetId ?? (isHuman ? await promptTarget("Andiko — Copy Role", "Pilih pemain yang ingin disalin role-nya:") : AI.pickTarget(p, state, state.difficulty, false)?.id);
           if (targetId === null || targetId === undefined) break;
           const tp = state.players.find(x => x.id === targetId && x.roleId && x.id !== p.id && x.roleId !== 'andiko');
           if (!tp) { if (isHuman) showToast('Andiko tidak boleh menyalin sesama Andiko atau dirinya sendiri.', 'danger'); break; }
@@ -1401,8 +1400,8 @@
           p.roleCooldown = 0;
           UnoAudio.play("skill");
           flashFX("flash-shield");
-          showCallout("🪞 ANDIKO COPY!", `${p.name} menyalin role ${getRole(tp.roleId).name}!`, 1800);
-          setLog(`🪞 ${p.name} (Andiko) berubah menjadi ${getRole(tp.roleId).name}!`);
+          showCallout("ANDIKO COPY", `${p.name} menyalin role ${getRole(tp.roleId).name}`, 1800);
+          setLog(`${p.name} (Andiko) berubah menjadi ${getRole(tp.roleId).name}`);
           if (isHuman) state.skillsUsedByHuman++;
           consumed = false; // Don't apply old cooldown; now owns new role!
           break;
@@ -1422,49 +1421,49 @@
             if (hit) {
               const drop = p.hand.splice(0, Math.min(4, p.hand.length));
               state.discardPile.push(...drop);
-              showCallout("⚪ WHITEJACK BENAR!", `${p.name} buang ${drop.length} kartu!`, 1700);
-              setLog(`⚪ ${p.name} tebak BENAR (${COLOR_LABELS[guess]}) di ${tp.name}! Buang ${drop.length} kartu.`);
+              showCallout("WHITEJACK BENAR", `${p.name} buang ${drop.length} kartu`, 1700);
+              setLog(`${p.name} tebak BENAR (${COLOR_LABELS[guess]}) di ${tp.name}. Buang ${drop.length} kartu.`);
             } else {
               for (let i = 0; i < 4; i++) p.hand.push(drawFromDeck("gimmick"));
-              showCallout("⚪ WHITEJACK SALAH!", `${p.name} tambah 4 kartu!`, 1700);
-              setLog(`⚪ ${p.name} tebak SALAH (${COLOR_LABELS[guess]}) di ${tp.name}! +4 kartu.`);
+              showCallout("WHITEJACK SALAH", `${p.name} tambah 4 kartu`, 1700);
+              setLog(`${p.name} tebak SALAH (${COLOR_LABELS[guess]}) di ${tp.name}! +4 kartu.`);
             }
           } else if (role.id === "blackjack") {
             if (hit) {
               await resolveDrawPenalty(tp.id, 4, p.id, "Blackjack (tebakan benar)");
-              showCallout("⚫ BLACKJACK BENAR!", `${tp.name} tambah 4 kartu!`, 1700);
+              showCallout("BLACKJACK BENAR", `${tp.name} tambah 4 kartu`, 1700);
             } else {
               for (let i = 0; i < 4; i++) p.hand.push(drawFromDeck("gimmick"));
-              showCallout("⚫ BLACKJACK SALAH!", `${p.name} kena +4 kartu!`, 1700);
-              setLog(`⚫ ${p.name} tebak SALAH di ${tp.name}! +4 kartu.`);
+              showCallout("BLACKJACK SALAH", `${p.name} kena +4 kartu`, 1700);
+              setLog(`${p.name} tebak SALAH di ${tp.name}! +4 kartu.`);
             }
           } else { // purplejack
             if (hit) {
               const give = p.hand.splice(0, Math.min(4, p.hand.length)).map(c => ({ ...c, origin: "gimmick" }));
               tp.hand.push(...give);
-              showCallout("🟣 PURPLEJACK BENAR!", `${p.name} beri ${give.length} kartu ke ${tp.name}!`, 1700);
-              setLog(`🟣 ${p.name} tebak BENAR! Memberikan ${give.length} kartu ke ${tp.name}.`);
+              showCallout("PURPLEJACK BENAR", `${p.name} beri ${give.length} kartu ke ${tp.name}`, 1700);
+              setLog(`${p.name} tebak BENAR. Memberikan ${give.length} kartu ke ${tp.name}.`);
             } else {
               const take = tp.hand.splice(0, Math.min(4, tp.hand.length)).map(c => ({ ...c, origin: "gimmick" }));
               while (take.length < 4) take.push(drawFromDeck("gimmick"));
               p.hand.push(...take);
-              showCallout("🟣 PURPLEJACK SALAH!", `${p.name} terima 4 kartu dari ${tp.name}!`, 1700);
-              setLog(`🟣 ${p.name} tebak SALAH! Mengambil 4 kartu dari ${tp.name}.`);
+              showCallout("PURPLEJACK SALAH", `${p.name} terima 4 kartu dari ${tp.name}`, 1700);
+              setLog(`${p.name} tebak SALAH. Mengambil 4 kartu dari ${tp.name}.`);
             }
           }
           consumed = true;
           break;
         }
         case "bounty": {
-          const targetId = autoParams?.targetId ?? (isHuman ? await promptTarget("🎯 Bounty — Lock Player", "Semua gimmick tambah akan dialihkan ke target ini:") : AI.pickTarget(p, state, state.difficulty, false)?.id);
+          const targetId = autoParams?.targetId ?? (isHuman ? await promptTarget("Bounty — Lock Player", "Semua gimmick tambah akan dialihkan ke target ini:") : AI.pickTarget(p, state, state.difficulty, false)?.id);
           if (targetId === null || targetId === undefined) break;
           const tp = state.players.find(x => x.id === targetId && !x.eliminated);
           if (!tp) break;
           state.bountyTargetId = tp.id;
           state.bountyOwnerId = p.id;
           UnoAudio.play("lock");
-          showCallout("🎯 BOUNTY LOCKED!", `${tp.name} terkunci! Semua +kartu dialihkan ke dia!`, 1800);
-          setLog(`🎯 ${p.name} mengunci ${tp.name} dengan BOUNTY!`);
+          showCallout("BOUNTY LOCKED", `${tp.name} terkunci. Semua +kartu dialihkan ke dia`, 1800);
+          setLog(`${p.name} mengunci ${tp.name} dengan BOUNTY`);
           consumed = true;
           break;
         }
@@ -1478,8 +1477,8 @@
             op.hand = [];
             for (let i = 0; i < state.startCards; i++) op.hand.push(drawFromDeck("start"));
           }
-          showCallout("⏳ TIME ASSASIN!", `Semua lawan di-reset ke ${state.startCards} kartu!`, 2000);
-          setLog(`⏳ ${p.name} mereset kartu semua lawan ke ${state.startCards}!`);
+          showCallout("TIME ASSASIN", `Semua lawan di-reset ke ${state.startCards} kartu`, 2000);
+          setLog(`${p.name} mereset kartu semua lawan ke ${state.startCards}`);
           consumed = true;
           break;
         }
@@ -1569,7 +1568,7 @@
       const stackB = el("stack-banner");
       if (stackB) {
         stackB.classList.toggle("show", state.pendingDraw > 0);
-        stackB.textContent = `⚠️ STACK +${state.pendingDraw}!`;
+        stackB.textContent = `STACK +${state.pendingDraw}`;
       }
 
       const drawBtn = el("draw-pile-btn");
@@ -1606,7 +1605,7 @@
 
         const tags = [];
         if (b.eliminated) tags.push(b.finished ? `<span class="mini-tag shield">MENANG</span>` : `<span class="mini-tag out">KO</span>`);
-        if (!b.eliminated && b.hand.length === 1) tags.push(`<span class="mini-tag uno">UNO!</span>`);
+        if (!b.eliminated && b.hand.length === 1) tags.push(`<span class="mini-tag uno">UNO</span>`);
         if (isLocked) tags.push(`<span class="mini-tag lock">LOCKED</span>`);
         if (b.shieldActive) tags.push(`<span class="mini-tag shield">SHIELD</span>`);
 
@@ -1639,12 +1638,12 @@
         const canUse = !state.busy && !state.gameOver && state.turnIndex === state.localPlayerIndex && role.type !== "passive" && me.roleCooldown === 0 && !lockedGhoust;
         let subText = role.type === "passive"
           ? (role.id === "phamtom" ? `Target 10 (${me.hand.length}/10)` : "Auto-Swap UNO 1")
-          : (lockedGhoust ? "Menang 1x dulu!" : (me.roleCooldown > 0 ? `Cooldown: ${me.roleCooldown}p` : (state.hackerFreeTurn ? "AKTIF: Bebas!" : (me.shieldActive ? "SHIELD Siap!" : "Siap dipakai!"))));
+          : (lockedGhoust ? "Menang 1x dulu" : (me.roleCooldown > 0 ? `Cooldown: ${me.roleCooldown}p` : (state.hackerFreeTurn ? "AKTIF: Bebas" : (me.shieldActive ? "SHIELD Siap" : "Siap dipakai"))));
 
         dock.innerHTML = `
           <img src="${role.image}" alt="${role.name}" title="Lihat detail ${role.name}" id="role-info-img">
           <div class="rd-info">
-            <strong>${role.name}${state.bountyTargetId === me.id ? " 🔒" : ""}</strong>
+            <strong>${role.name}${state.bountyTargetId === me.id ? " " : ""}</strong>
             <small>${subText}</small>
           </div>
           ${role.type !== "passive" ? `<button class="btn btn-sm ${canUse ? "btn-gold" : "btn-outline"}" id="btn-use-skill" ${canUse ? "" : "disabled"}>Skill</button>` : ""}
@@ -1666,9 +1665,11 @@
       const turnLbl = el("turn-indicator");
       if (turnLbl) {
         const cur = state.players[state.turnIndex];
-        turnLbl.textContent = state.turnIndex === state.localPlayerIndex ? "GILIRANMU!" : `Giliran ${cur?.name || ""}`;
+        turnLbl.textContent = state.turnIndex === state.localPlayerIndex ? "Giliranmu" : `Giliran ${cur?.name || ""}`;
         turnLbl.style.color = state.turnIndex === state.localPlayerIndex ? "var(--brass-bright)" : "var(--muted)";
       }
+
+      el("player-hand")?.parentElement.classList.toggle("my-turn", state.turnIndex === state.localPlayerIndex && !state.gameOver);
 
       // Player Hand Fan
       const handEl = el("player-hand");
@@ -1695,17 +1696,14 @@
           const playable = state.turnIndex === state.localPlayerIndex && !state.busy && !state.gameOver &&
             canPlayCard(c, state.topCard, state.activeColor, state.pendingDraw, state.pendingMinValue, state.hackerFreeTurn);
           const wrap = document.createElement("div");
-          const tilt = n <= 10 ? (i - (n - 1) / 2) * 2.2 : (i - (n - 1) / 2) * 0.9;
           wrap.className = "uno-card " + (state.hackerFreeTurn && state.turnIndex === state.localPlayerIndex ? "hacker-mode" : (playable ? "playable" : "dimmed"));
-          wrap.style.transform = `rotate(${tilt}deg)`;
-          wrap.style.zIndex = 2;
           wrap.title = cardLabel(c) + (c.origin === "gimmick" ? " (Dari gimmick musuh)" : "");
           wrap.innerHTML = `<img src="${c.img}" alt="${cardLabel(c)}">${c.origin === "gimmick" ? '<span class="origin-badge">G</span>' : ""}`;
           wrap.onclick = () => {
             if (state.turnIndex !== state.localPlayerIndex || state.busy || state.gameOver) return;
             if (!playable) {
               UnoAudio.play("error");
-              showToast(state.pendingDraw > 0 ? `Harus tumpuk +${state.pendingMinValue}+ atau tarik +${state.pendingDraw}!` : "Kartu tidak cocok warna/angka!", "danger");
+              showToast(state.pendingDraw > 0 ? `Harus tumpuk +${state.pendingMinValue}+ atau tarik +${state.pendingDraw}` : "Kartu tidak cocok warna/angka", "danger");
               return;
             }
             requestPlayCard(c.uid);
@@ -1766,7 +1764,7 @@
       let chosenColor = null, targetId = null;
       const prevPromptOwner = state.promptPlayerIdx;
       state.promptPlayerIdx = state.localPlayerIndex;
-      if (card.color === 'wild' && !state.hackerFreeTurn) chosenColor = await promptColor(card.value === 'wild_roulette' ? '🎡 Roulette — Pilih Warna' : 'Pilih Warna Wild', false, false);
+      if (card.color === 'wild' && !state.hackerFreeTurn) chosenColor = await promptColor(card.value === 'wild_roulette' ? 'Roulette — Pilih Warna' : 'Pilih Warna Wild', false, false);
       if (String(card.value) === '7') targetId = await promptTarget('7 • Swap Hands', 'Pilih pemain untuk bertukar seluruh kartumu:', null, false);
       state.promptPlayerIdx = prevPromptOwner;
       if (chosenColor === null && card.color === 'wild' && !state.hackerFreeTurn) return;
@@ -1783,14 +1781,14 @@
       const params = {};
       const prevPromptOwner = state.promptPlayerIdx;
       state.promptPlayerIdx = idx;
-      if (role.id === 'nezam') params.color = await promptColor('🔥 Nezam — Bakar 1 Warna', false, true);
+      if (role.id === 'nezam') params.color = await promptColor('Nezam — Bakar 1 Warna', false, true);
       else if (role.id === 'ghoust') params.ghoustOpt = await promptGhoustCard();
-      else if (role.id === 'andiko') params.targetId = await promptTarget('🪞 Andiko — Copy Role', 'Pilih pemain yang ingin disalin role-nya:', p => !!p.roleId && p.roleId !== 'andiko', false);
+      else if (role.id === 'andiko') params.targetId = await promptTarget('Andiko — Copy Role', 'Pilih pemain yang ingin disalin role-nya:', p => !!p.roleId && p.roleId !== 'andiko', false);
       else if (['whitejack','blackjack','purplejack'].includes(role.id)) {
         params.targetId = await promptTarget(`${role.name} — Pilih Target`, 'Pilih pemain yang akan ditebak kartunya:', null, false);
         const target = state.players.find(p => p.id === params.targetId);
         if (target) params.color = await promptColor(`${role.name} — Teka Warna di Tangan ${target.name}`, true, true);
-      } else if (role.id === 'bounty') params.targetId = await promptTarget('🎯 Bounty — Lock Player', 'Semua gimmick tambah akan dialihkan ke target ini:', null, false);
+      } else if (role.id === 'bounty') params.targetId = await promptTarget('Bounty — Lock Player', 'Semua gimmick tambah akan dialihkan ke target ini:', null, false);
       state.promptPlayerIdx = prevPromptOwner;
       if (['nezam','ghoust','andiko','whitejack','blackjack','purplejack','bounty'].includes(role.id) && Object.values(params).some(v => v === null || v === undefined)) return;
       sendMultiplayerAction({ action: 'skill', params });
@@ -1873,7 +1871,7 @@
       const won = (state.winnerIds || []).includes(state.localPlayerIndex) || (!!winner && winner.id === state.localPlayerIndex);
       const ov = el('gameover-modal');
       if (!ov) return;
-      el('go-title').textContent = won ? '🏆 KAMU MENANG!' : '🏁 MATCH SELESAI';
+      el('go-title').textContent = won ? 'KAMU MENANG' : 'MATCH SELESAI';
       el('go-title').style.color = won ? 'var(--brass-bright)' : '#ff7e88';
       el('go-sub').textContent = state.gameOverReason || 'Permainan selesai.';
       const ranked = [...state.players].sort((a,b) => ((state.winnerIds || [state.winnerId]).includes(a.id) ? 0 : 1) - ((state.winnerIds || [state.winnerId]).includes(b.id) ? 0 : 1) || (a.finishPlace || 99) - (b.finishPlace || 99) || (a.eliminated !== b.eliminated ? (a.eliminated ? 1 : -1) : a.hand.length - b.hand.length));
@@ -1901,7 +1899,6 @@
           const tier = window.UnoRank.getTier(elo);
           const bar = document.createElement('div');
           bar.className = 'elo-result-bar';
-          bar.style.cssText = 'margin-top:10px;padding:10px 12px;border-radius:9px;background:rgba(223,168,75,.12);border:1px solid rgba(223,168,75,.34);font-family:var(--font-mono);font-size:12px;text-align:center;';
           bar.innerHTML = `<strong style="color:${tier.color}">${tier.name}</strong> · ${handoff.isRanked ? 'PvP Elo' : 'Casual'} ${elo} (${handoff.isRanked ? sign + (res.elo_delta || 0) : '±0'}) · <span style="color:var(--brass-bright)">+${res.xp_gained || 0} XP</span>`;
           statsBox.after(bar);
         }).catch(() => {});
@@ -2063,10 +2060,10 @@
       // Snap initial rewind snapshot for everyone
       state.players.forEach(p => { state.snapshots[p.id] = cloneStateForRewind(state); });
       state.turnIndex = state.localPlayerIndex;
-      setLog(`Permainan dimulai! Kartu meja: ${cardLabel(state.topCard)}.`);
+      setLog(`Permainan dimulai. Kartu meja: ${cardLabel(state.topCard)}.`);
       state.busy = false;
       renderAll();
-      showCallout(state.isRoleMode ? "UNO ROLE DIMULAI!" : "UNO NO MERCY DIMULAI!", `Kartu awal: ${state.startCards} • Limit kalah: ${state.mercyLimit}`, 1700);
+      showCallout(state.isRoleMode ? "UNO ROLE DIMULAI" : "UNO NO MERCY DIMULAI", `Kartu awal: ${state.startCards} • Limit kalah: ${state.mercyLimit}`, 1700);
       startTurnTimer();
     }
 

@@ -191,7 +191,7 @@ window.UnoAuthUI = (function () {
       msg.textContent = res.msg;
       if (res.ok) {
         msg.className = 'form-msg ok';
-        toast('Berhasil masuk!', 'success');
+        toast('Berhasil masuk', 'success');
         setTimeout(() => qs('auth-modal').classList.remove('open'), 450);
       }
     };
@@ -219,7 +219,7 @@ window.UnoAuthUI = (function () {
       const msg = qs('prof-msg');
       const res = await window.UnoBackend.updateProfile({ displayName: qs('prof-name').value, avatar: selectedAvatar });
       msg.className = 'form-msg ' + (res.ok ? 'ok' : '');
-      msg.textContent = res.ok ? 'Profil disimpan!' : res.msg;
+      msg.textContent = res.ok ? 'Profil disimpan' : res.msg;
       if (res.ok) toast('Profil diperbarui', 'success');
     };
 
@@ -271,7 +271,7 @@ window.UnoAuthUI = (function () {
       }
       window.UnoConfig.setOverride(rawUrl, rawKey);
       qs('db-msg').className = 'form-msg ok';
-      qs('db-msg').textContent = 'Tersimpan! Menyambungkan ulang...';
+      qs('db-msg').textContent = 'Tersimpan. Menyambungkan ulang...';
       await window.UnoBackend.reinit();
       setTimeout(() => location.reload(), 450);
     };

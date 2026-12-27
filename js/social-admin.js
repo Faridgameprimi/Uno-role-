@@ -7,7 +7,7 @@
   function toast(msg, kind='info') { if (window.UnoAuthUI?.toast) return window.UnoAuthUI.toast(msg,kind); let t=$('social-toast'); if(!t){t=document.createElement('div');t.id='social-toast';t.className='toast-container';document.body.append(t);} const n=document.createElement('div');n.className='toast '+kind;n.textContent=msg;t.append(n);setTimeout(()=>n.remove(),3000); }
   function ensureUI() {
     if ($('uno-social-modal')) return;
-    const btn=document.createElement('button'); btn.id='uno-social-open';btn.className='social-fab';btn.type='button';btn.innerHTML='♧ <span>Teman</span>';btn.addEventListener('click',open);document.body.append(btn);
+    const btn=document.createElement('button'); btn.id='uno-social-open';btn.className='social-fab';btn.type='button';btn.innerHTML='<span>Teman</span>';btn.addEventListener('click',open);document.body.append(btn);
     const wrap=document.createElement('div');wrap.innerHTML=`
       <div class="social-backdrop" id="uno-social-modal" aria-hidden="true">
         <section class="social-panel">

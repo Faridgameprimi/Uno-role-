@@ -130,9 +130,9 @@ window.UnoBackend = (function () {
     if (data?.session) {
       await refreshProfile();
       notifyAuth();
-      return { ok: true, msg: 'Akun berhasil dibuat & langsung masuk!', needsEmail: false };
+      return { ok: true, msg: 'Akun berhasil dibuat & langsung masuk', needsEmail: false };
     }
-    return { ok: true, msg: 'Akun dibuat! Jika Confirm Email aktif di Supabase, cek inbox Anda.', needsEmail: true };
+    return { ok: true, msg: 'Akun dibuat. Jika Confirm Email aktif di Supabase, cek inbox Anda.', needsEmail: true };
   }
 
   async function login({ identifier, password }) {
@@ -153,7 +153,7 @@ window.UnoBackend = (function () {
     currentUser = data?.user || null;
     await refreshProfile();
     notifyAuth();
-    return { ok: true, msg: 'Berhasil masuk!' };
+    return { ok: true, msg: 'Berhasil masuk' };
   }
 
   async function logout() {

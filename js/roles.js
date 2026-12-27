@@ -23,7 +23,7 @@
       accent: "#38d4ff",
       image: "assets/roles/shield.png",
       short: "Anti & pantul card gimmick",
-      desc: "Kebal terhadap card gimmick (+2/+4/+6/+10/Rev+4/Roulette). Aktifkan sebelum diserang atau reaksi otomatis untuk memantulkannya balik ke penyerang!"
+      desc: "Kebal terhadap card gimmick (+2/+4/+6/+10/Rev+4/Roulette). Aktifkan sebelum diserang atau reaksi otomatis untuk memantulkannya balik ke penyerang"
     },
     {
       id: "nezam",
@@ -34,7 +34,7 @@
       accent: "#ff7620",
       image: "assets/roles/nezam.png",
       short: "Bakar kartu sesuai 1 warna",
-      desc: "Pilih 1 warna, lalu bakar & buang SEMUA kartu dengan warna tersebut dari tanganmu sekaligus!"
+      desc: "Pilih 1 warna, lalu bakar & buang SEMUA kartu dengan warna tersebut dari tanganmu sekaligus"
     },
     {
       id: "mayor",
@@ -57,7 +57,7 @@
       accent: "#c478ff",
       image: "assets/roles/ghoust.png",
       short: "Troll OP: Kontrol card gimmick",
-      desc: "Terbuka setelah kamu MENANG minimal 1 match! Setiap 5 pusingan kamu bisa mengubah 1 kartu di tanganmu menjadi gimmick OP (+10/+6/Rev+4/Roulette/Discard All/dll.)."
+      desc: "Terbuka setelah kamu MENANG minimal 1 match. Setiap 5 pusingan kamu bisa mengubah 1 kartu di tanganmu menjadi gimmick OP (+10/+6/Rev+4/Roulette/Discard All/dll.)."
     },
     {
       id: "spammer",
@@ -79,7 +79,7 @@
       accent: "#6eafff",
       image: "assets/roles/rewind.png",
       short: "Putar waktu ke pusingan sebelumnya",
-      desc: "Memutar balik seluruh keadaan meja (kartu semua pemain, top card, warna aktif, stack) ke awal giliranmu sebelumnya!"
+      desc: "Memutar balik seluruh keadaan meja (kartu semua pemain, top card, warna aktif, stack) ke awal giliranmu sebelumnya"
     },
     {
       id: "andiko",
@@ -90,7 +90,7 @@
       accent: "#48f2ca",
       image: "assets/roles/andiko.png",
       short: "Copy role salah satu player",
-      desc: "Salin role & skill dari pemain/bot lain di meja! Bisa digunakan langsung tanpa cooldown untuk berubah menjadi role mereka."
+      desc: "Salin role & skill dari pemain/bot lain di meja. Bisa digunakan langsung tanpa cooldown untuk berubah menjadi role mereka."
     },
     {
       id: "whitejack",
@@ -101,7 +101,7 @@
       accent: "#f0f4ff",
       image: "assets/roles/whitejack.png",
       short: "Teka kartu: Benar -4, Salah +4",
-      desc: "Pilih target lawan dan tebak 1 warna di tangannya. BENAR: buang 4 kartu dari tanganmu! SALAH: ambil 4 kartu dari deck!"
+      desc: "Pilih target lawan dan tebak 1 warna di tangannya. BENAR: buang 4 kartu dari tanganmu. SALAH: ambil 4 kartu dari deck"
     },
     {
       id: "blackjack",
@@ -112,7 +112,7 @@
       accent: "#ff4a56",
       image: "assets/roles/blackjack.png",
       short: "Teka kartu: Benar lawan +4",
-      desc: "Pilih target lawan dan tebak 1 warna di tangannya. BENAR: target wajib tambah 4 kartu! SALAH: kamu tambah 4 kartu!"
+      desc: "Pilih target lawan dan tebak 1 warna di tangannya. BENAR: target wajib tambah 4 kartu. SALAH: kamu tambah 4 kartu"
     },
     {
       id: "purplejack",
@@ -123,7 +123,7 @@
       accent: "#d280ff",
       image: "assets/roles/purplejack.png",
       short: "Teka kartu: Benar beri 4 kartu",
-      desc: "Pilih target lawan dan tebak 1 warna di tangannya. BENAR: berikan 4 kartu dari tanganmu ke target! SALAH: ambil 4 kartu dari target!"
+      desc: "Pilih target lawan dan tebak 1 warna di tangannya. BENAR: berikan 4 kartu dari tanganmu ke target. SALAH: ambil 4 kartu dari target"
     },
     {
       id: "bounty",
@@ -134,7 +134,7 @@
       accent: "#ffb22a",
       image: "assets/roles/bounty.png",
       short: "Lock player & alihkan gimmick",
-      desc: "Lock 1 pemain/bot sampai giliranmu berikutnya. Semua efek tambah kartu (+2/+4/+6/+10/Roulette) di meja akan dialihkan ke target yang di-lock!"
+      desc: "Lock 1 pemain/bot sampai giliranmu berikutnya. Semua efek tambah kartu (+2/+4/+6/+10/Roulette) di meja akan dialihkan ke target yang di-lock"
     },
     {
       id: "time_assasin",
@@ -145,7 +145,7 @@
       accent: "#ff5c70",
       image: "assets/roles/time_assasin.png",
       short: "Reset semua lawan ke kartu awal",
-      desc: "Ulang jumlah kartu SEMUA pemain/bot lain kembali ke kartu awal permainan, sedangkan kartu di tanganmu TIDAK berubah!"
+      desc: "Ulang jumlah kartu SEMUA pemain/bot lain kembali ke kartu awal permainan, sedangkan kartu di tanganmu TIDAK berubah"
     },
     {
       id: "phamtom",
@@ -156,7 +156,7 @@
       accent: "#7ce8f2",
       image: "assets/roles/phamtom.png",
       short: "Tepat 10 kartu = MENANG",
-      desc: "Passive OP! Jika jumlah kartu di tanganmu tepat 10 kartu (setelah bermain/menarik kartu), kamu langsung dinyatakan MENANG!"
+      desc: "Passive OP. Jika jumlah kartu di tanganmu tepat 10 kartu (setelah bermain/menarik kartu), kamu langsung dinyatakan MENANG"
     },
     {
       id: "joker",
@@ -167,7 +167,7 @@
       accent: "#ffd434",
       image: "assets/roles/joker.png",
       short: "Tukar tangan jika lawan sisa 1",
-      desc: "Passive! Kapan saja ada lawan yang tersisa tepat 1 kartu (UNO!), tanganmu otomatis bertukar seluruhnya dengan lawan tersebut!"
+      desc: "Passive. Kapan saja ada lawan yang tersisa tepat 1 kartu (UNO!), tanganmu otomatis bertukar seluruhnya dengan lawan tersebut"
     }
   ];
 

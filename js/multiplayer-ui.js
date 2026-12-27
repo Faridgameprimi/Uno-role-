@@ -50,7 +50,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       badge.className = 'hud-pill ' + (isOnline ? 'emerald' : 'gold');
     }
     if (!rows.length) {
-      listEl.innerHTML = '<div class="helper-note" style="margin:0">Belum ada room publik terbuka. Buat room baru di samping lalu bagikan kodenya!</div>';
+      listEl.innerHTML = '<div class="helper-note" style="margin:0">Belum ada room publik terbuka. Buat room baru di samping lalu bagikan kodenya</div>';
       return;
     }
     listEl.innerHTML = rows.map(r => `
@@ -262,7 +262,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     activeRoom = res.room; activePlayers = res.players;
     connectChannel(activeRoom.code);
     renderWaitingRoom();
-    appendChat('Sistem', `Room ${activeRoom.code} dibuat! Bagikan kode atau link invite.`);
+    appendChat('Sistem', `Room ${activeRoom.code} dibuat. Bagikan kode atau link invite.`);
     refreshPublicRooms();
   };
 
@@ -282,7 +282,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   qs('btn-copy-link').onclick = async () => {
     if (!activeRoom) return;
     const url = `${location.origin}${location.pathname}?room=${activeRoom.code}`;
-    try { await navigator.clipboard.writeText(url); window.UnoAuthUI.toast('Link invite disalin!', 'success'); }
+    try { await navigator.clipboard.writeText(url); window.UnoAuthUI.toast('Link invite disalin', 'success'); }
     catch (_) { window.UnoAuthUI.toast(url, 'info'); }
   };
 
