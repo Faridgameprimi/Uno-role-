@@ -6,14 +6,13 @@
   <title>UNO Role (By Mrfarid) — Ranked & Multiplayer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <link rel="stylesheet" href="css/style.css?v=20261228">
-  <link rel="stylesheet" href="css/social-admin.css?v=20261228">
+  <link rel="stylesheet" href="css/app.css?v=ui-20261228">
+  <link rel="stylesheet" href="css/social-admin.css?v=20261228b">
 </head>
 <body class="lobby-body">
   <header class="topbar">
-    <button class="btn btn-glass lobby-settings-shortcut" id="btn-lobby-settings" type="button" aria-label="Pengaturan">⚙</button>
     <a class="brand" href="index.html">
       <div class="brand-mark">UNO</div>
       <div>
@@ -26,6 +25,7 @@
       <a class="nav-link " href="multiplayer.html">Multiplayer</a>
       <a class="nav-link" href="index.html#roles">15 Role</a>
       <a class="nav-link" href="index.html#leaderboard">Leaderboard</a>
+      <button class="nav-link" id="btn-lobby-settings" type="button">Pengaturan</button>
     </nav>
     <div class="nav-actions">
       <button class="db-status-dot hide-xs" type="button" id="db-status-btn">Mode Lokal</button>
@@ -43,17 +43,15 @@
   <main class="container">
     <section class="hero">
       <div>
-        <span class="eyebrow">15 Role Unik · Rules No Mercy · Room Code PvP</span>
-        <h2>Meja kartu gelap, <em>strategi tanpa ampun.</em></h2>
-        <p>Mainkan <strong>UNO Role</strong> dengan 15 karakter skill mematikan — Hacker, Shield, Nezam, Mayor, Rewind, Andiko, Trio Jack, Bounty, Time Assasin, hingga Ghoust. Sekarang hadir dengan Multiplayer Online, Dual Elo (PvP & Solo), sistem Level/XP, dan auto-rapikan kartu tiap pusingan.</p>
+        <h2>UNO dengan 15 skill karakter</h2>
+        <p>Pilih satu role, lalu mainkan bareng teman lewat kode room atau sendirian lawan bot</p>
         <div class="hero-cta">
           <a class="btn btn-brass btn-lg" href="uno-role.html">Main UNO Role</a>
-          <a class="btn btn-emerald btn-lg" href="multiplayer.html">Buat / Cari Room</a>
-          <a class="btn btn-outline btn-lg" href="uno-no-mercy.html">Mode No Mercy</a>
+          <a class="btn btn-lg" href="multiplayer.html">Buat atau cari room</a>
         </div>
         <form class="quick-join" id="hero-join-form">
-          <input id="hero-room-code" maxlength="8" placeholder="Masukkan kode room (cth: A7K9PX)">
-          <button class="btn btn-brass btn-sm" type="submit">Gabung Room</button>
+          <input id="hero-room-code" maxlength="8" placeholder="Kode room, cth: A7K9PX" aria-label="Kode room">
+          <button class="btn" type="submit">Gabung room</button>
         </form>
       </div>
       <div class="hero-deck-frame" aria-hidden="true">
@@ -103,37 +101,34 @@
     <!-- Mode Cards -->
     <section class="mode-grid">
       <article class="mode-card featured">
-        <span class="mode-tag">Utama</span>
         <h3>UNO Role (15 Karakter)</h3>
         <p>Tiap pemain membawa 1 role dengan skill aktif atau pasif pembalik keadaan — dari Hack kartu, Rewind waktu, hingga tebakan Trio Jack.</p>
         <div class="mode-specs"><span>15 Role</span><span>Stack +10</span><span>Auto-Sort / Pusingan</span></div>
-        <a class="btn btn-brass" href="uno-role.html" style="margin-top:auto">Main Solo vs Bot</a>
+        <a class="btn btn-brass" href="uno-role.html">Main Solo vs Bot</a>
       </article>
 
       <article class="mode-card">
-        <span class="mode-tag emerald">Online PvP</span>
         <h3>Multiplayer Room Code</h3>
         <p>Buat room privat atau publik, bagikan link <code>?room=KODE</code> ke teman, chat di waiting room, dan naikkan Ranked PvP Elo secara live.</p>
         <div class="mode-specs"><span>2–4 Pemain</span><span>Casual & Ranked</span><span>Realtime Sync</span></div>
-        <a class="btn btn-emerald" href="multiplayer.html" style="margin-top:auto">Buka Lobby Mabar</a>
+        <a class="btn " href="multiplayer.html">Buka Lobby Mabar</a>
       </article>
 
       <article class="mode-card">
-        <span class="mode-tag crimson">Hardcore</span>
         <h3>UNO No Mercy Klasik</h3>
         <p>Murni skill kartu tanpa role: tumpukan +2/+4/+6/+10, tukar tangan kartu 7, putar meja kartu 0, dan knockout di 25 kartu.</p>
         <div class="mode-specs"><span>25-Card KO</span><span>0 Pass / 7 Swap</span><span>Roulette</span></div>
-        <a class="btn btn-vermilion" href="uno-no-mercy.html" style="margin-top:auto">Main No Mercy</a>
+        <a class="btn " href="uno-no-mercy.html">Main No Mercy</a>
       </article>
     </section>
 
     <section class="panel quick-tutorial" id="tutorial">
       <div class="section-head"><div><h3>Panduan Bermain & Kartu</h3><p>Ringkasan singkat sebelum masuk ke meja.</p></div></div>
       <div class="tutorial-grid">
-        <article><b>01 · Tujuan</b><p>Habiskan semua kartu di tangan lebih dulu. Ikuti warna atau angka kartu teratas, atau gunakan kartu spesial.</p></article>
-        <article><b>02 · Kartu aksi</b><p>Skip melewati giliran, Reverse membalik arah, Draw menambah kartu, dan Wild mengubah warna aktif.</p></article>
-        <article><b>03 · Skill Role</b><p>Setiap role punya kemampuan unik. Baca deskripsi role sebelum match dan gunakan skill pada momen yang tepat.</p></article>
-        <article><b>04 · Ranked</b><p>Elo diperbarui dari pertandingan Ranked. Mode Classic dan permainan melawan bot tidak mengubah Elo Ranked.</p></article>
+        <article><b>Tujuan</b><p>Habiskan semua kartu di tangan lebih dulu. Ikuti warna atau angka kartu teratas, atau gunakan kartu spesial.</p></article>
+        <article><b>Kartu aksi</b><p>Skip melewati giliran, Reverse membalik arah, Draw menambah kartu, dan Wild mengubah warna aktif.</p></article>
+        <article><b>Skill Role</b><p>Setiap role punya kemampuan unik. Baca deskripsi role sebelum match dan gunakan skill pada momen yang tepat.</p></article>
+        <article><b>Ranked</b><p>Elo diperbarui dari pertandingan Ranked. Mode Classic dan permainan melawan bot tidak mengubah Elo Ranked.</p></article>
       </div>
     </section>
 
@@ -210,7 +205,7 @@
     <div class="two-col" id="leaderboard">
       <section class="panel">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-          <h3 style="font-family:var(--font-display);font-size:18px;font-weight:800">Leaderboard Global</h3>
+          <h3>Leaderboard Global</h3>
           <div class="pill-row" id="lb-tabs">
             <button class="pill active" data-lb="elo">PvP Elo</button>
             <button class="pill" data-lb="solo_elo">Solo Elo</button>
@@ -225,7 +220,7 @@
       </section>
 
       <section class="panel">
-        <h3 style="font-family:var(--font-display);font-size:18px;font-weight:800;margin-bottom:8px">Riwayat Pertandingan</h3>
+        <h3>Riwayat Pertandingan</h3>
         <table class="clean-table">
           <thead><tr><th>Hasil</th><th>Mode / Role</th><th>Durasi</th><th>XP</th><th>Elo</th></tr></thead>
           <tbody id="hist-body"></tbody>
@@ -234,17 +229,17 @@
     </div>
   </main>
 
-  <footer class="footer">UNO Role (By Mrfarid) · Club Edition · Dibuat ulang dengan Multiplayer Room Code, Supabase Auth & Dual Elo</footer>
+  <footer class="footer">UNO Role · By Mrfarid</footer>
 
   <div class="toast-container" id="toast-container"></div>
 
-  <script src="js/config.js?v=20261228"></script>
-  <script src="js/rank.js?v=20261228"></script>
-  <script src="js/storage.js?v=20261228"></script>
-  <script src="js/backend.js?v=20261228"></script>
-  <script src="js/audio.js?v=20261228"></script>
-  <script src="js/roles.js?v=20261228"></script>
-  <script src="js/auth-ui.js?v=20261228"></script>
+  <script src="js/config.js?v=20261228b"></script>
+  <script src="js/rank.js?v=20261228b"></script>
+  <script src="js/storage.js?v=20261228b"></script>
+  <script src="js/backend.js?v=20261228b"></script>
+  <script src="js/audio.js?v=20261228b"></script>
+  <script src="js/roles.js?v=20261228b"></script>
+  <script src="js/auth-ui.js?v=20261228b"></script>
   <script>
     document.addEventListener('DOMContentLoaded', async () => {
       await window.UnoBackend.init();
@@ -338,7 +333,7 @@
       document.getElementById('btn-pick-random-role').onclick = () => {
         window.UnoStorage.saveSettings({ selectedRole: 'random' });
         window.UnoAudio.sfx('shuffle');
-        window.UnoAuthUI.toast('Role diatur ke Acak!', 'info');
+        window.UnoAuthUI.toast('Role diatur ke Acak', 'info');
         renderRoles();
       };
 
@@ -366,7 +361,7 @@
         const rows = await window.UnoBackend.fetchMatchHistory(10);
         const body = document.getElementById('hist-body');
         if (!rows.length) {
-          body.innerHTML = '<tr><td colspan="5" style="color:var(--muted)">Belum ada pertandingan. Ayo main!</td></tr>';
+          body.innerHTML = '<tr><td colspan="5" style="color:var(--muted)">Belum ada pertandingan. Ayo main</td></tr>';
           return;
         }
         body.innerHTML = rows.map(h => {
@@ -394,6 +389,6 @@
       renderRoles(); renderLb(); renderHistory();
     });
   </script>
-  <script src="js/social-admin.js?v=20261228"></script>
+  <script src="js/social-admin.js?v=20261228b"></script>
 </body>
 </html>
