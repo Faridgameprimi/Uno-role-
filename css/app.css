@@ -177,7 +177,7 @@ th,td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line)}
 .toast.danger,.toast.error{border-color:var(--bad)}.toast.success{border-color:var(--ok)}
 
 /* ================= MEJA PERMAINAN ================= */
-.table-body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+.table-body{display:flex;flex-direction:column;height:100vh;height:100dvh;height:var(--app-h,100dvh);min-height:0;overflow-x:hidden;overflow-y:auto}
 .table-hud{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
 .hud-left,.hud-right{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .hud-right{justify-content:flex-end}
@@ -237,11 +237,12 @@ th,td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line)}
 .rd-info strong,.rd-info small{display:block}.rd-info small{color:var(--muted)}
 
 .player-hand{display:flex;justify-content:safe center;align-items:flex-end;gap:8px;overflow-x:auto;overflow-y:hidden;padding:16px 8px 8px;scrollbar-width:thin;touch-action:pan-x}
-.uno-card{position:relative;flex:0 0 auto;width:clamp(52px,10vh,84px);aspect-ratio:2/3;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:translate .15s var(--ease),filter .15s var(--ease)}
+.uno-card{position:relative;flex:0 0 auto;width:clamp(52px,10vh,84px);aspect-ratio:2/3;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:translate .15s var(--ease)}
 .uno-card img{width:100%;height:100%;object-fit:contain;border-radius:8px;pointer-events:none}
 .uno-card.playable,.uno-card.hacker-mode{translate:0 -8px}
 .uno-card.playable:hover,.uno-card.hacker-mode:hover{translate:0 -14px}
-.uno-card.dimmed{filter:brightness(.5) saturate(.7);cursor:not-allowed}
+.uno-card.dimmed{cursor:not-allowed}
+.uno-card.dimmed::after{content:"";position:absolute;inset:0;border-radius:8px;background:rgba(19,18,17,.55);pointer-events:none}
 .hand-sorted .uno-card{animation:rise .3s var(--ease) both}
 .origin-badge{position:absolute;top:0;right:0;padding:0 4px;border-radius:4px;background:#6c3fa0;color:#fff;font:600 10px var(--font-mono)}
 
@@ -331,4 +332,5 @@ th,td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 .field{align-content:start}
+@media(pointer:coarse){.table-felt{box-shadow:none}}
 @media(max-width:600px){.nav-links{gap:0}.nav-link{padding:0 6px;font-size:13px}}
