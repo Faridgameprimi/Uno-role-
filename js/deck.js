@@ -127,6 +127,11 @@
     });
   }
 
+  // Muat semua gambar kartu setelah halaman siap, supaya tidak muncul telat saat main.
+  window.addEventListener("load", () => setTimeout(() => {
+    new Set(buildDeck().map(c => c.img)).forEach(src => { new Image().src = src; });
+  }, 500));
+
   window.UnoDeck = {
     COLORS, COLOR_LABELS, GHOUST_OPTIONS,
     makeCard, shuffle, buildDeck, drawValueOf, isGimmickCard, isDrawGimmick, canPlayCard, cardLabel, sortHand

@@ -1532,6 +1532,30 @@
     }
 
     /* ---------------- RENDERING ---------------- */
+    // Tulis DOM hanya kalau isinya berubah, supaya gambar tidak dibuat ulang tiap render.
+    function setHTML(node, html) {
+      if (!node || node._html === html) return false;
+      node._html = html;
+      const next = document.createElement("template");
+      next.innerHTML = html;
+      morph(node, next.content);
+      return true;
+    }
+
+    // Ubah teks/atribut di elemen lama; ganti elemen hanya kalau strukturnya beda.
+    function morph(from, to) {
+      const a = Array.from(from.childNodes), b = Array.from(to.childNodes);
+      if (a.length !== b.length) return from.replaceChildren(...b);
+      a.forEach((x, i) => {
+        const y = b[i];
+        if (x.nodeName !== y.nodeName) return x.replaceWith(y);
+        if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
+        Array.from(x.attributes).forEach(at => { if (!y.hasAttribute(at.name)) x.removeAttribute(at.name); });
+        Array.from(y.attributes).forEach(at => { if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value); });
+        morph(x, y);
+      });
+    }
+
     function renderAll() {
       // HUD pills
       const roundEl = el("hud-round");
@@ -1559,10 +1583,10 @@
       const dp = el("discard-pile");
       if (dp) {
         const recent = state.discardPile.slice(-3);
-        dp.innerHTML = recent.map((c, idx) => {
+        setHTML(dp, recent.map((c, idx) => {
           const rot = idx === recent.length - 1 ? ((c.uid.charCodeAt(1) % 10) - 5) : ((idx - 1) * 9);
           return `<img src="${c.img}" alt="${cardLabel(c)}" style="transform: rotate(${rot}deg); z-index:${idx + 1}">`;
-        }).join("");
+        }).join(""));
       }
 
       const stackB = el("stack-banner");
@@ -1578,13 +1602,11 @@
       const seatTop = el("seat-top");
       const seatLeft = el("seat-left");
       const seatRight = el("seat-right");
-      if (seatTop) seatTop.innerHTML = "";
-      if (seatLeft) seatLeft.innerHTML = "";
-      if (seatRight) seatRight.innerHTML = "";
 
       const others = state.players.filter(p => p.id !== state.localPlayerIndex);
       const seatMap = others.length === 1 ? [seatTop] : others.length === 2 ? [seatLeft, seatRight] : [seatLeft, seatTop, seatRight];
 
+      [seatTop, seatLeft, seatRight].forEach(s => { if (!seatMap.includes(s)) setHTML(s, ""); });
       others.forEach((b, i) => {
         const slot = seatMap[i];
         if (!slot) return;
@@ -1612,7 +1634,7 @@
         const backCount = Math.min(b.hand.length, 6);
         const backs = Array.from({ length: backCount }, () => `<img class="mini-back" src="assets/cards/back.png" alt="">`).join("");
 
-        slot.innerHTML = `
+        setHTML(slot, `
           <div class="${cls}" id="bot-panel-${b.id}">
             <div class="bot-top">
               <div class="bot-avatar">${window.UnoRank.renderAvatarInner(b.avatar, b.name)}</div>
@@ -1626,7 +1648,7 @@
             ${roleHtml}
             ${tags.length ? `<div class="bot-status-tags">${tags.join("")}</div>` : ""}
           </div>
-        `;
+        `);
       });
 
       // Player Role Dock
@@ -1640,14 +1662,14 @@
           ? (role.id === "phamtom" ? `Target 10 (${me.hand.length}/10)` : "Auto-Swap UNO 1")
           : (lockedGhoust ? "Menang 1x dulu" : (me.roleCooldown > 0 ? `Cooldown: ${me.roleCooldown}p` : (state.hackerFreeTurn ? "AKTIF: Bebas" : (me.shieldActive ? "SHIELD Siap" : "Siap dipakai"))));
 
-        dock.innerHTML = `
+        setHTML(dock, `
           <img src="${role.image}" alt="${role.name}" title="Lihat detail ${role.name}" id="role-info-img">
           <div class="rd-info">
             <strong>${role.name}${state.bountyTargetId === me.id ? " " : ""}</strong>
             <small>${subText}</small>
           </div>
           ${role.type !== "passive" ? `<button class="btn btn-sm ${canUse ? "btn-gold" : "btn-outline"}" id="btn-use-skill" ${canUse ? "" : "disabled"}>Skill</button>` : ""}
-        `;
+        `);
         const btnSk = el("btn-use-skill");
         if (btnSk) btnSk.onclick = () => requestSkill();
         const rImg = el("role-info-img");
@@ -1691,14 +1713,21 @@
         // Keep cards side-by-side: negative overlap caused later cards to cover
         // earlier hitboxes on touch screens, making some cards impossible to tap.
         handEl.style.setProperty("--hand-count", String(n));
-        handEl.innerHTML = "";
-        me.hand.forEach((c, i) => {
+        // Pakai ulang elemen kartu yang sudah ada (posisi scroll juga tidak lompat).
+        const old = new Map(Array.from(handEl.children, node => [node.dataset.key, node]));
+        const cards = me.hand.map(c => {
           const playable = state.turnIndex === state.localPlayerIndex && !state.busy && !state.gameOver &&
             canPlayCard(c, state.topCard, state.activeColor, state.pendingDraw, state.pendingMinValue, state.hackerFreeTurn);
-          const wrap = document.createElement("div");
+          const key = `${c.uid}|${c.img}|${c.origin}`;
+          let wrap = old.get(key);
+          old.delete(key);
+          if (!wrap) {
+            wrap = document.createElement("div");
+            wrap.dataset.key = key;
+            wrap.innerHTML = `<img src="${c.img}" alt="${cardLabel(c)}">${c.origin === "gimmick" ? '<span class="origin-badge">G</span>' : ""}`;
+          }
           wrap.className = "uno-card " + (state.hackerFreeTurn && state.turnIndex === state.localPlayerIndex ? "hacker-mode" : (playable ? "playable" : "dimmed"));
           wrap.title = cardLabel(c) + (c.origin === "gimmick" ? " (Dari gimmick musuh)" : "");
-          wrap.innerHTML = `<img src="${c.img}" alt="${cardLabel(c)}">${c.origin === "gimmick" ? '<span class="origin-badge">G</span>' : ""}`;
           wrap.onclick = () => {
             if (state.turnIndex !== state.localPlayerIndex || state.busy || state.gameOver) return;
             if (!playable) {
@@ -1708,8 +1737,9 @@
             }
             requestPlayCard(c.uid);
           };
-          handEl.appendChild(wrap);
+          return wrap;
         });
+        if (cards.length !== handEl.children.length || cards.some((node, i) => node !== handEl.children[i])) handEl.replaceChildren(...cards);
       }
       if (state.multiplayerRole === 'host' && (!state.busy || state.gameOver)) publishMultiplayerState();
     }
