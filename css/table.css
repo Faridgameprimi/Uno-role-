@@ -680,7 +680,8 @@ body,body.table-body{background:radial-gradient(ellipse at 50% 0%,#57331f 0%,#17
 }
 @media (max-width:900px) and (orientation:portrait){
  body.table-body{height:100dvh!important;min-height:100dvh!important;overflow:hidden!important}
- body.table-body:after{display:none!important;content:none!important}\n .table-hud,.arena-wrap,.modal-backdrop,.event-feed,.mp-chat-drawer{visibility:visible!important}
+ body.table-body:after{display:none!important;content:none!important}
+ .table-hud,.arena-wrap,.modal-backdrop,.event-feed,.mp-chat-drawer{visibility:visible!important}
  .table-hud{min-height:42px;padding:5px 8px;gap:4px}
  .hud-left,.hud-right{gap:4px;min-width:0}
  .table-hud .btn{font-size:10px;padding:5px 7px;min-height:29px}
@@ -935,3 +936,14 @@ body,body.table-body{background:radial-gradient(ellipse at 50% 0%,#57331f 0%,#17
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Kartu di tangan selalu di tengah; tetap bisa digeser kalau banyak. */
+.arena-wrap>.seat-bottom .player-hand{justify-content:safe center!important}
+@media(min-width:901px){
+  /* Aktivitas dipindah ke bawah nameplate kiri supaya tidak menutupi kartu. */
+  .event-feed{top:240px;bottom:auto;width:150px}
+  body:has(.event-feed) .last-log{display:none}
+}
+/* Tombol yang disembunyikan JS (Chat di mode solo) jangan dipaksa tampil. */
+.table-hud .hud-right > .btn[style*="display:none"],
+.table-hud .hud-right > .btn[style*="display: none"]{display:none!important}

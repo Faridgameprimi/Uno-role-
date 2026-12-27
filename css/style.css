@@ -922,3 +922,10 @@ body.lobby-body::before { opacity:.018 !important; }
 .lobby-body .btn-brass, .lobby-body .btn-emerald { background: rgba(255,255,255,.19) !important; color: #fff !important; border-color: rgba(255,255,255,.38) !important; }
 .lobby-settings-shortcut { flex: 0 0 auto; width: 38px; height: 38px; padding: 0 !important; border-radius: 50% !important; font-size: 18px !important; }
 .settings-focus { outline: 2px solid rgba(255,255,255,.6); box-shadow: 0 0 0 8px rgba(255,255,255,.08) !important; transition: box-shadow .25s ease; }
+
+/* HP sempit: navbar tidak boleh melebihi layar. */
+@media(max-width:480px){
+  .topbar{gap:6px!important}
+  .brand small{display:none}
+  .nav-actions{gap:6px!important}
+}
