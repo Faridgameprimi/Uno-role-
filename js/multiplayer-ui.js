@@ -155,11 +155,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       settings: activeRoom.settings || {}
     };
     window.UnoStorage.setMpHandoff(handoff);
-    window.UnoStorage.saveSettings({
-      difficulty: handoff.settings.difficulty ?? 'normal',
-      startCards: handoff.settings.startCards ?? 7,
-      turnSeconds: handoff.settings.turnSeconds ?? 20
-    });
     const dest = activeRoom.mode === 'no_mercy' ? 'uno-no-mercy.html' : 'uno-role.html';
     location.href = `${dest}?room=${encodeURIComponent(activeRoom.code)}`;
   }

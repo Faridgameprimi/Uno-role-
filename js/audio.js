@@ -208,7 +208,16 @@ window.UnoAudio = (function () {
   }
   function unlock() { ensure(); if (!state.muted && state.bgm) startBgm(); }
 
-  return { sfx, startBgm, stopBgm, setTrack, toggleMute, toggleBgm, unlock, getState: () => state };
+  function refreshSettings() {
+    state = window.UnoStorage.getAudio();
+    if (sfxGain) sfxGain.gain.value = (!state.muted && state.sfx) ? (state.sfxVolume ?? 0.92) : 0;
+    if (master) master.gain.value = state.muted ? 0 : (state.volume ?? 0.42);
+    if (bgmGain) bgmGain.gain.value = (!state.muted && state.bgm) ? (state.bgmVolume ?? 0.65) * 0.43 : 0;
+    if (state.muted || !state.bgm) stopBgm();
+    else startBgm();
+  }
+
+  return { refreshSettings, sfx, startBgm, stopBgm, setTrack, toggleMute, toggleBgm, unlock, getState: () => state };
 })();
 
 // ---- Compatibility shims for engine.js & game controllers ----
@@ -229,20 +238,5 @@ window.UnoAudio = (function () {
   };
   A.setFastMode = function (isFast) {
     A.setTrack(isFast ? 'mercy' : 'club');
-  };
-  A.refreshSettings = function () {
-    const st = window.UnoStorage.getAudio();
-    state = st;
-    if (sfxGain) sfxGain.gain.value = (!st.muted && st.sfx) ? (st.sfxVolume ?? 0.92) : 0;
-    if (master) master.gain.value = st.muted ? 0 : (st.volume ?? 0.42);
-    if (bgmGain) bgmGain.gain.value = (!st.muted && st.bgm) ? (st.bgmVolume ?? 0.65) * 0.43 : 0;
-    if (st.muted || !st.bgm) A.stopBgm();
-    else A.startBgm();
-  };
-  A.toggleSfx = function () {
-    const st = window.UnoStorage.getAudio();
-    const next = window.UnoStorage.saveAudio({ sfx: !st.sfx });
-    state = next;
-    if (sfxGain) sfxGain.gain.value = (!next.muted && next.sfx) ? (next.sfxVolume ?? 0.92) : 0;
   };
 })();

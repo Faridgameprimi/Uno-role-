@@ -57,11 +57,13 @@ window.UnoBackend = (function () {
           const { data } = await sb.auth.getSession();
           currentUser = data?.session?.user || null;
           if (currentUser) await refreshProfile();
-          sb.auth.onAuthStateChange(async (_evt, session) => {
+          sb.auth.onAuthStateChange((_evt, session) => {
             currentUser = session?.user || null;
-            if (currentUser) await refreshProfile();
-            else currentProfile = null;
-            notifyAuth();
+            setTimeout(async () => {
+              if (currentUser) await refreshProfile();
+              else currentProfile = null;
+              notifyAuth();
+            }, 0);
           });
         } catch (err) {
           console.warn('Supabase init gagal, lanjut mode lokal:', err);

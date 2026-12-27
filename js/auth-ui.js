@@ -249,6 +249,7 @@ window.UnoAuthUI = (function () {
       qs('auth-user-view').style.display = '';
       qs('auth-modal-title').textContent = 'Profil Tamu (Lokal)';
       qs('btn-logout').style.display = 'none';
+      qs('prof-history').textContent = 'Riwayat ada di bagian bawah halaman Lobby.';
       qs('prof-name').value = st.profile.display_name || 'Tamu';
       renderAvatarPicker('prof-avatar-picker', st.profile.avatar);
     };

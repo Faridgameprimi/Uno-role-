@@ -199,12 +199,13 @@
   }
 
   function createGame(mode) {
-    const settings = UnoStorage.getSettings();
+    let settings = UnoStorage.getSettings();
     const user = UnoStorage.getCurrentUser();
     const isRoleMode = mode === "uno_role";
     const mpHandoff = UnoStorage.getMpHandoff();
     const requestedRoomCode = new URLSearchParams(location.search).get('room');
     const isMultiplayer = !!(requestedRoomCode && mpHandoff && String(mpHandoff.roomCode || '').toUpperCase() === requestedRoomCode.toUpperCase());
+    if (isMultiplayer) settings = Object.assign({}, settings, mpHandoff.settings);
     const localClientId = UnoStorage.getClientId();
     const mpRoster = isMultiplayer && Array.isArray(mpHandoff.players)
       ? [...mpHandoff.players].sort((a, b) => (a.seat_index ?? 0) - (b.seat_index ?? 0)) : [];
@@ -561,7 +562,7 @@
         bodyHTML: `<div class="target-list">${list.map(p => {
           const rTag = state.isRoleMode && p.roleId ? ` • ${getRole(p.roleId).name}` : "";
           return `<button class="target-btn" data-pid="${p.id}">
-            <span>${window.UnoRank.escapeHtml(p.avatar)} ${window.UnoRank.escapeHtml(p.name)}${window.UnoRank.escapeHtml(rTag)}</span>
+            <span>${window.UnoRank.renderAvatarInner(p.avatar, p.name)} ${window.UnoRank.escapeHtml(p.name)}${window.UnoRank.escapeHtml(rTag)}</span>
             <span style="color:var(--brass-bright)">${p.hand.length} Kartu</span>
           </button>`;
         }).join("")}</div>`,
@@ -771,7 +772,7 @@
           placement,
           playerCount: state.players.length,
           won,
-          knockedOut: humanKnockedOut || !!human.eliminated,
+          knockedOut: humanKnockedOut || (!!human.eliminated && !human.finished),
           cardsLeft: human.hand.length,
           durationSec,
           skillsUsed: state.skillsUsedByHuman,
@@ -1173,7 +1174,9 @@
 
       state.busy = false;
       renderAll();
-      if (keepTurn) {
+      if (p.eliminated) {
+        advanceTurn(0); // habis/KO di giliran sendiri: jangan menunggu pemain yang sudah keluar
+      } else if (keepTurn) {
         if (p.isBot) scheduleBotTurn();
         else startTurnTimer();
       } else {
@@ -1360,7 +1363,7 @@
           }
           snap.players.forEach(sp => {
             const target = state.players.find(x => x.id === sp.id);
-            if (target) {
+            if (target && !target.finished) {
               target.hand = sp.hand.map(c => ({ ...c }));
               target.eliminated = sp.eliminated;
               target.shieldActive = sp.shieldActive;
@@ -1493,7 +1496,7 @@
       state.busy = false;
       renderAll();
 
-      if (endTurnNow) {
+      if (endTurnNow || p.eliminated) {
         advanceTurn(skipNextTurn ? 1 : 0);
       } else if (isHuman && (state.multiplayerRole === 'host' || playerIdx === state.localPlayerIndex)) {
         startTurnTimer();
@@ -1513,7 +1516,7 @@
         // Consider using role skill first
         if (state.isRoleMode && AI.shouldUseSkill(bot, state, state.difficulty)) {
           await activateSkill(bot.id);
-          if (state.gameOver || state.players[state.turnIndex] !== bot) return;
+          if (state.gameOver || state.players[state.turnIndex] !== bot || bot.eliminated) return;
           await sleep(480);
         }
 
@@ -1602,7 +1605,7 @@
           </div>` : "";
 
         const tags = [];
-        if (b.eliminated) tags.push(`<span class="mini-tag out">KO</span>`);
+        if (b.eliminated) tags.push(b.finished ? `<span class="mini-tag shield">MENANG</span>` : `<span class="mini-tag out">KO</span>`);
         if (!b.eliminated && b.hand.length === 1) tags.push(`<span class="mini-tag uno">UNO!</span>`);
         if (isLocked) tags.push(`<span class="mini-tag lock">LOCKED</span>`);
         if (b.shieldActive) tags.push(`<span class="mini-tag shield">SHIELD</span>`);
@@ -1613,10 +1616,10 @@
         slot.innerHTML = `
           <div class="${cls}" id="bot-panel-${b.id}">
             <div class="bot-top">
-              <div class="bot-avatar">${b.avatar}</div>
+              <div class="bot-avatar">${window.UnoRank.renderAvatarInner(b.avatar, b.name)}</div>
               <div class="bot-meta">
-                <strong>${b.name}</strong>
-                <small>${b.eliminated ? "Knockout" : (isTurn ? "Sedang berpikir..." : "Menunggu")}</small>
+                <strong>${window.UnoRank.escapeHtml(b.name)}</strong>
+                <small>${b.finished ? "Menang" : b.eliminated ? "Knockout" : (isTurn ? "Sedang berpikir..." : "Menunggu")}</small>
               </div>
               <div class="bot-count ${b.hand.length >= state.mercyLimit - 5 ? "danger" : ""}">${b.hand.length}</div>
             </div>
@@ -1641,7 +1644,7 @@
         dock.innerHTML = `
           <img src="${role.image}" alt="${role.name}" title="Lihat detail ${role.name}" id="role-info-img">
           <div class="rd-info">
-            <strong>${role.name}${state.bountyTargetId === 0 ? " 🔒" : ""}</strong>
+            <strong>${role.name}${state.bountyTargetId === me.id ? " 🔒" : ""}</strong>
             <small>${subText}</small>
           </div>
           ${role.type !== "passive" ? `<button class="btn btn-sm ${canUse ? "btn-gold" : "btn-outline"}" id="btn-use-skill" ${canUse ? "" : "disabled"}>Skill</button>` : ""}
@@ -1788,7 +1791,6 @@
         const target = state.players.find(p => p.id === params.targetId);
         if (target) params.color = await promptColor(`${role.name} — Teka Warna di Tangan ${target.name}`, true, true);
       } else if (role.id === 'bounty') params.targetId = await promptTarget('🎯 Bounty — Lock Player', 'Semua gimmick tambah akan dialihkan ke target ini:', null, false);
-      else if (role.id === 'spammer') params.color = await promptColor('⚡ Spammer — Pilih Warna', false, true);
       state.promptPlayerIdx = prevPromptOwner;
       if (['nezam','ghoust','andiko','whitejack','blackjack','purplejack','bounty'].includes(role.id) && Object.values(params).some(v => v === null || v === undefined)) return;
       sendMultiplayerAction({ action: 'skill', params });
@@ -1887,7 +1889,7 @@
         window.UnoBackend.recordMatchResult({
           mode: state.mode, matchType: handoff.isRanked ? 'pvp_ranked' : 'pvp_casual',
           difficulty: state.difficulty, roleId: me.roleId, roomCode: state.roomCode,
-          placement, playerCount: state.players.length, won, knockedOut: !!me.eliminated,
+          placement, playerCount: state.players.length, won, knockedOut: !!me.eliminated && !me.finished,
           cardsLeft: me.hand.length, durationSec, skillsUsed: state.skillsUsedByHuman,
           opponentElos: oppElos, reason: state.gameOverReason || 'Match selesai.'
         }).then(res => {
