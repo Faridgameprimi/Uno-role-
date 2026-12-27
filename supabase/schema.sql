@@ -132,7 +132,7 @@ create table if not exists public.rooms (
   mode text not null default 'uno_role' check (mode in ('uno_role', 'no_mercy')),
   is_ranked boolean not null default false,
   is_public boolean not null default true,
-  status text not null default 'waiting' check (status in ('waiting', 'playing', 'finished')),
+  status text not null default 'waiting' check (status in ('waiting', 'playing', 'finished', 'cancelled')),
   max_players integer not null default 4 check (max_players between 2 and 4),
   fill_bots boolean not null default true,
   player_count integer not null default 1 check (player_count between 0 and 4),
@@ -468,3 +468,8 @@ drop trigger if exists trg_lock_room_role_during_match on public.room_players;
 create trigger trg_lock_room_role_during_match
   before update on public.room_players
   for each row execute function public.lock_room_role_during_match();
+
+
+-- Kode game menulis status 'cancelled' saat host putus; perbarui constraint database lama.
+alter table public.rooms drop constraint if exists rooms_status_check;
+alter table public.rooms add constraint rooms_status_check check (status in ('waiting','playing','finished','cancelled'));
